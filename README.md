@@ -26,6 +26,12 @@ cada 3 días para que el plan gratuito no pause el proyecto.
 - **Clérigos:** párroco, vicarios, diáconos… con tratamiento, abreviatura, cargo y quién
   puede firmar copias.
 - **Parroquia:** datos del encabezado e impresión por defecto.
+- **Protección de datos (Ley 1581 de 2012):** en Expedir acta se registra quién solicita la
+  copia; «Imprimir autorización» saca en hoja carta el formato de autorización ya lleno para
+  que lo firme, y el acta no se imprime hasta marcar «El solicitante firmó la autorización».
+  El solicitante queda en el historial de expedidos.
+- **Descargas:** política de tratamiento de datos (con los datos de la parroquia) y formato
+  de autorización en blanco, para imprimir o guardar como PDF.
 - **Seguridad:** cada usuario solo ve su parroquia. Roles: `admin`, `secretaria`
   (escribe) y `consulta` (solo lee). Cada corrección de una partida guarda la versión
   anterior en `registros_historial`.
@@ -43,6 +49,11 @@ automáticas, fotos de folios e importación desde Excel.
 4. **SQL Editor → New query**: pega `supabase/alta_parroquia.sql`, cambia los datos de la
    parroquia y el correo del usuario, y dale **Run**.
 5. **Project Settings → API**: copia la *Project URL* y la *anon public key*.
+
+> **¿Ya tenías Liber instalado antes de diciembre de 2026?** Corre también
+> `supabase/actualizacion_autorizacion_datos.sql` en el SQL Editor (agrega el solicitante y la
+> autorización de datos). Luego, en **Parroquia**, llena NIT, dirección, correo, teléfono y
+> «Política de datos vigente desde».
 
 ### 2. Configurar el sitio
 En GitHub, abre `public/config.js`, pulsa el lápiz (editar) y pega la URL y la anon key.

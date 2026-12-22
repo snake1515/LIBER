@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261222b">
+<link rel="stylesheet" href="styles.css?v=20261222c">
 <style id="pagesize">@page{size:21.6cm 33cm;margin:0}</style>
 </head>
 <body>
@@ -49,6 +49,7 @@
     <a href="#historial" data-v="historial">Expedidos</a>
     <a href="#libros" data-v="libros">Libros</a>
     <a href="#clerigos" data-v="clerigos">Clérigos</a>
+    <a href="#descargas" data-v="descargas">Descargas</a>
     <a href="#config" data-v="config">Parroquia</a>
     <a href="#cuenta" data-v="cuenta">Mi cuenta</a>
   </nav>
@@ -111,6 +112,27 @@
       <div class="card">
         <h2>Notas marginales</h2>
         <label>Una nota por línea<textarea id="notas" placeholder="Vacío = «Sin anotación marginal en la fecha»"></textarea></label>
+      </div>
+
+      <div class="card">
+        <h2>Solicitante</h2>
+        <div class="grid g2">
+          <label class="full">Nombre de quien solicita<input id="sNombre" autocomplete="off"></label>
+          <label>Documento<input id="sDoc" placeholder="Ej.: C.C. 1090123456" autocomplete="off"></label>
+          <label>Relación con el titular<select id="sRel">
+            <option>Titular de la partida</option>
+            <option>Padre o madre</option>
+            <option>Representante legal</option>
+            <option>Autorizado por escrito del titular</option>
+            <option>Heredero o causahabiente</option>
+            <option>Autoridad competente</option>
+          </select></label>
+          <label>Teléfono<input id="sTel" inputmode="tel" autocomplete="off"></label>
+          <label>Correo<input id="sMail" type="email" autocomplete="off"></label>
+        </div>
+        <div class="row-btns"><button class="btn" id="btnAut" type="button">Imprimir autorización</button></div>
+        <label class="chk aut"><input type="checkbox" id="autFirmada">El solicitante firmó la autorización de tratamiento de datos</label>
+        <p class="hint">Se imprime en hoja carta normal, se firma y se archiva. Sin esta casilla no se puede imprimir el acta.</p>
       </div>
 
       <div class="card">
@@ -217,7 +239,7 @@
   <div class="wrap">
     <div class="card">
       <h2>Copias expedidas <small id="hInfo"></small></h2>
-      <div class="scroll"><table class="tbl stack" id="tHist"><thead><tr><th>Fecha</th><th>Nombre</th><th>Libro / Folio / Nº</th><th>Firmó</th><th>Papel Nº</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table class="tbl stack" id="tHist"><thead><tr><th>Fecha</th><th>Nombre</th><th>Libro / Folio / Nº</th><th>Solicitante</th><th>Firmó</th><th>Papel Nº</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 </section>
@@ -281,6 +303,7 @@
         <label>Teléfono<input id="pTel"></label>
         <label class="full">Correo<input id="pMail"></label>
         <label class="full">Ciudad de expedición<input id="pCiudad"></label>
+        <label>Política de datos vigente desde<input id="pPolDesde" type="date"></label>
       </div>
     </div>
     <div class="card">
@@ -294,6 +317,26 @@
         <label>Letra (pt)<input id="pFs" type="number" step="0.5"></label>
       </div>
       <div class="actions"><button class="btn pri" id="pGuardar">Guardar cambios</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- DESCARGAS ---------- -->
+<section class="view" id="v-descargas" hidden>
+  <div class="wrap two">
+    <div class="card">
+      <h2>Política de tratamiento de datos</h2>
+      <div class="legal" id="descPolitica"></div>
+    </div>
+    <div class="card">
+      <h2>Para imprimir</h2>
+      <p class="hint">En hoja carta y papel normal. En el diálogo de impresión elija «Guardar como PDF» si la quiere en archivo.</p>
+      <div class="dl-list">
+        <button class="dl" id="dlPolitica" type="button"><b>Política de tratamiento de datos</b><span>Para publicar en el despacho parroquial.</span></button>
+        <button class="dl" id="dlFormato" type="button"><b>Formato de solicitud y autorización</b><span>En blanco, para que el solicitante lo llene a mano y lo firme.</span></button>
+      </div>
+      <p class="hint">Para que el formato salga lleno con los datos del solicitante y de la partida, use «Imprimir autorización» en Expedir acta.</p>
+      <p class="hint" id="descAviso"></p>
     </div>
   </div>
 </section>
@@ -325,6 +368,8 @@
 <footer class="foot">Liber · Desarrollado por <b>soft<i>gest</i></b></footer>
 </div>
 
+<div id="impDoc" class="impdoc" aria-hidden="true"></div>
+
 <dialog id="dlg">
   <form method="dialog" class="dlg">
     <h3 id="dlgT"></h3>
@@ -337,6 +382,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261222e"></script>
+<script src="app.js?v=20261222f"></script>
 </body>
 </html>

@@ -47,6 +47,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .card h2 small{font:500 13px Inter,sans-serif;color:var(--soft)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
 @media(max-width:700px){.filters{grid-template-columns:minmax(0,1fr)}}
 label{display:grid;gap:4px;font-size:13px;font-weight:500;color:var(--soft)}
@@ -144,6 +145,35 @@ dialog::backdrop{background:#101e3d99}
 #doc .mt td:first-child{width:46%;padding-right:.4cm}
 #doc .mt .mn{padding-top:.3cm}
 
+/* ----- autorización y descargas ----- */
+.chk.aut{margin-top:10px;background:var(--goldbg);border:1px solid #c9a24d66;border-radius:10px;padding:8px 12px;font-weight:600}
+.dl-list{display:grid;gap:10px;margin-top:12px}
+.dl{display:grid;gap:2px;text-align:left;border:1px solid var(--line);border-left:4px solid var(--gold2);background:var(--field);border-radius:10px;padding:12px 14px;cursor:pointer}
+.dl:hover{border-color:var(--gold2)}
+.dl b{color:var(--blue);font-weight:600}.dl span{font-size:13px;color:var(--soft)}
+.legal{font-size:14px;line-height:1.55;max-height:70vh;overflow:auto;padding-right:6px}
+.legal h3,.impdoc h3{font-size:20px;color:var(--blue);margin:0 0 4px}
+.legal p,.impdoc p{margin:0 0 8px}
+.legal ul{margin:0 0 8px;padding-left:20px}
+.impdoc{display:none}
+
+/* hoja carta para política y autorización (se imprime en papel normal) */
+.impdoc{font-family:"Times New Roman",Times,serif;color:#111;font-size:11pt;line-height:1.4}
+.impdoc .enc{text-align:center;border-bottom:1.5px solid #1b3263;padding-bottom:6pt;margin-bottom:10pt}
+.impdoc .enc b{display:block;font-size:12pt;text-transform:uppercase}
+.impdoc .enc span{display:block;font-size:9.5pt;color:#333}
+.impdoc h1{font-family:inherit;font-size:13pt;text-align:center;margin:0 0 10pt;text-transform:uppercase}
+.impdoc h3{font-family:inherit;font-size:11pt;color:#111;margin:8pt 0 4pt}
+.impdoc ul{margin:0 0 6pt;padding-left:16pt}
+.impdoc table{width:100%;border-collapse:collapse;margin:0 0 8pt}
+.impdoc td{border:1px solid #777;padding:4pt 6pt;vertical-align:top;height:20pt}
+.impdoc td:first-child{width:42%;font-size:10pt;background:#f3f3f3}
+.impdoc .txt{text-align:justify;font-size:10.5pt}
+.impdoc .firmas{display:grid;grid-template-columns:1fr 2.3cm;gap:12pt;margin-top:24pt;align-items:end}
+.impdoc .linea{border-top:1px solid #111;padding-top:3pt;font-size:10pt}
+.impdoc .huella{border:1px solid #777;height:2.8cm;display:grid;place-items:end center;font-size:8pt;padding-bottom:3pt}
+.impdoc .ofi{margin-top:16pt;border-top:1px dashed #777;padding-top:6pt;font-size:9.5pt;color:#333}
+
 /* ----- impresión: solo la hoja, a tamaño real ----- */
 @media print{
   html,body{background:#fff!important;margin:0!important;padding:0!important}
@@ -157,4 +187,7 @@ dialog::backdrop{background:#101e3d99}
   #doc .body{background:none!important;box-shadow:none!important}
   body:not(.prueba) .pre{display:none!important}
   body.prueba .pre{background:none!important}
+  /* modo carta: imprime solo la política o la autorización */
+  body.carta #app,body.carta #login{display:none!important}
+  body.carta #impDoc{display:block!important}
 }

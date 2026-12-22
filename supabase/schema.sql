@@ -172,6 +172,10 @@ create table if not exists public.expediciones (
   created_by uuid default auth.uid(),
   created_at timestamptz not null default now()
 );
+-- Protección de datos (Ley 1581 de 2012): quién pidió la copia y si firmó la autorización
+alter table public.expediciones add column if not exists solicitante jsonb;          -- {nombre, documento, relacion, telefono, correo}
+alter table public.expediciones add column if not exists autorizacion_firmada boolean not null default false;
+alter table public.parroquias add column if not exists politica_desde date;         -- vigencia de la política de datos
 create index if not exists expediciones_fecha_idx on public.expediciones (parroquia_id, created_at desc);
 
 -- ---------------------------------------------------------------------

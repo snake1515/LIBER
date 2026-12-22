@@ -23,6 +23,7 @@ function fallo(error, msg) {
   console.error(error);
   if (error && error.code === '23505') return toast('Ya existe una partida o libro con esos mismos datos (libro, folio y número).', true);
   if (error && error.code === '42501') return toast('Su usuario no tiene permiso para esta acción.', true);
+  if (error && (error.code === 'PGRST204' || error.code === '42703')) return toast('Falta actualizar la base de datos: ejecute supabase/actualizacion_autorizacion_datos.sql en Supabase (SQL Editor).', true);
   toast(msg || 'No se pudo completar la acción. Revise la conexión e intente de nuevo.', true);
 }
 function hoy() { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
@@ -99,7 +100,7 @@ async function iniciar() {
 /* =====================================================================
    NAVEGACIÓN
    ===================================================================== */
-const VISTAS = ['expedir', 'indice', 'historial', 'libros', 'clerigos', 'config', 'cuenta'];
+const VISTAS = ['expedir', 'indice', 'historial', 'libros', 'clerigos', 'descargas', 'config', 'cuenta'];
 function ir() {
   const v = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'expedir';
   VISTAS.forEach(x => { $('v-' + x).hidden = x !== v; });
@@ -109,6 +110,7 @@ function ir() {
   if (v === 'historial') cargarHistorial();
   if (v === 'libros') pintarLibros();
   if (v === 'clerigos') pintarClerigos();
+  if (v === 'descargas') pintarDescargas();
   if (v === 'config') pintarConfig();
   if (v === 'cuenta') pintarCuenta();
   window.scrollTo(0, 0);
@@ -248,8 +250,12 @@ $('tipos').addEventListener('click', e => {
   S.tipo = b.dataset.t; nuevaPartida();
 });
 
+function limpiarSolicitante() {
+  ['sNombre', 'sDoc', 'sTel', 'sMail'].forEach(id => { $(id).value = ''; });
+  $('sRel').selectedIndex = 0; $('autFirmada').checked = false;
+}
 function nuevaPartida() {
-  S.reg = null; reiniciarManual(); pintarCampos();
+  S.reg = null; reiniciarManual(); pintarCampos(); limpiarSolicitante();
   ['libro', 'folio', 'numero', 'nombre', 'fBau', 'notas', 'papel', 'minOtro', 'dfOtro'].forEach(id => { $(id).value = ''; });
   const firstAct = S.clerigos.find(c => c.activo);
   if (firstAct) { $('ministro').value = firstAct.id; $('doyfe').value = firstAct.id; }
@@ -391,6 +397,9 @@ function imprimir(prueba) {
 $('btnPrueba').addEventListener('click', () => imprimir(true));
 $('btnImprimir').addEventListener('click', async () => {
   if (!$('firma').value) return toast('Configure en Clérigos quién puede firmar copias.', true);
+  const sol = leerSolicitante();
+  if (!sol.nombre || !sol.documento) { toast('Escriba el nombre y el documento de quien solicita la copia.', true); return $(sol.nombre ? 'sDoc' : 'sNombre').focus(); }
+  if (!$('autFirmada').checked) { toast('Falta la autorización de tratamiento de datos firmada por el solicitante.', true); return $('autFirmada').focus(); }
   const papel = val('papel'), fechaExp = $('fExp').value || hoy(), firmante = $('firma').value;
   if (!papel) {
     const ok = await preguntar('Sin número de papel', 'No escribió el número del papel de seguridad. ¿Imprimir de todos modos?');
@@ -403,6 +412,7 @@ $('btnImprimir').addEventListener('click', async () => {
     parroquia_id: S.parroquia.id, registro_id: reg.id, tipo: S.tipo,
     fecha: fechaExp, firmante_id: firmante,
     papel_numero: papel || null,
+    solicitante: sol, autorizacion_firmada: true,
     texto: { html: $('doc').innerHTML, editado_a_mano: S.manual }
   });
   if (error) return fallo(error, 'No se pudo registrar la expedición; no se imprimió.');
@@ -441,7 +451,7 @@ async function buscar() {
 $('tRes').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const r = S.resultados[b.dataset.exp ?? b.dataset.ed];
-  if (b.dataset.exp !== undefined) { cargarPartida(r); location.hash = 'expedir'; }
+  if (b.dataset.exp !== undefined) { limpiarSolicitante(); cargarPartida(r); location.hash = 'expedir'; }
   else editarIndice(r);
 });
 
@@ -499,15 +509,16 @@ async function cargarHistorial() {
     <td>${esc(new Date(x.created_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }))}</td>
     <td><b>${esc(x.registros?.nombre)}</b><div class="muted">${esc(TIPOS[x.tipo] || x.tipo)}</div></td>
     <td>L ${esc(x.registros?.libro)} · F ${esc(x.registros?.folio)} · Nº ${esc(x.registros?.numero)}</td>
+    <td>${x.solicitante?.nombre ? `${esc(x.solicitante.nombre)}<div class="muted">${esc(x.solicitante.relacion || '')}${x.autorizacion_firmada ? ' · autorización firmada' : ''}</div>` : '<span class="muted">—</span>'}</td>
     <td>${esc(x.clerigos ? x.clerigos.abreviatura + ' ' + x.clerigos.nombre : '')}</td>
     <td>${esc(x.papel_numero || '—')}</td>
     <td>${x.anulada ? `<span class="tag bad">Anulada</span><div class="muted">${esc(x.motivo_anulacion)}</div>` : '<span class="tag ok">Vigente</span>'}</td>
     <td class="act"><button class="btn sm" data-re="${i}">Abrir partida</button>${x.anulada ? '' : `<button class="btn sm" data-an="${i}">Anular</button>`}</td></tr>`).join('')
-    || '<tr><td colspan="7" class="muted">Todavía no se han expedido copias.</td></tr>';
+    || '<tr><td colspan="8" class="muted">Todavía no se han expedido copias.</td></tr>';
 }
 $('tHist').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.re !== undefined) { cargarPartida(S.hist[b.dataset.re].registros); location.hash = 'expedir'; return; }
+  if (b.dataset.re !== undefined) { limpiarSolicitante(); cargarPartida(S.hist[b.dataset.re].registros); location.hash = 'expedir'; return; }
   const x = S.hist[b.dataset.an];
   const motivo = await preguntar('Anular copia', `Papel Nº ${x.papel_numero || 'sin número'} · ${x.registros?.nombre}`, 'Motivo (ej.: hoja dañada al imprimir)');
   if (!motivo) return;
@@ -583,6 +594,7 @@ function pintarConfig() {
   const p = S.parroquia, i = p.impresion || {};
   $('pDio').value = p.diocesis || ''; $('pNom').value = p.nombre || ''; $('pDir').value = p.direccion || '';
   $('pNit').value = p.nit || ''; $('pTel').value = p.telefono || ''; $('pMail').value = p.correo || ''; $('pCiudad').value = p.ciudad_expedicion || '';
+  $('pPolDesde').value = p.politica_desde || '';
   $('pAlto').value = i.alto || '33'; $('pFmt').value = i.fmt || 'l';
   $('pTop').value = i.mTop ?? 4.6; $('pSide').value = i.mSide ?? 2.6; $('pFs').value = i.fs ?? 13;
   const admin = S.perfil.rol === 'admin';
@@ -593,6 +605,7 @@ $('pGuardar').addEventListener('click', async () => {
   const p = {
     diocesis: val('pDio'), nombre: val('pNom'), direccion: val('pDir') || null, nit: val('pNit') || null,
     telefono: val('pTel') || null, correo: val('pMail') || null, ciudad_expedicion: val('pCiudad'),
+    politica_desde: $('pPolDesde').value || null,
     impresion: { alto: $('pAlto').value, fmt: $('pFmt').value, mTop: +$('pTop').value || 0, mSide: +$('pSide').value || 0, fs: +$('pFs').value || 13 }
   };
   if (!p.nombre || !p.diocesis) return toast('Diócesis y parroquia son obligatorias.', true);
@@ -601,6 +614,83 @@ $('pGuardar').addEventListener('click', async () => {
   S.parroquia = data; pintarParroquia(); aplicarImpresion(data.impresion); render();
   toast('Datos de la parroquia guardados.');
 });
+
+/* =====================================================================
+   PROTECCIÓN DE DATOS: política y autorización (Ley 1581 de 2012)
+   Se imprimen en hoja carta normal, no en el papel de seguridad.
+   ===================================================================== */
+const RAYA = '________________';
+function leerSolicitante() {
+  return { nombre: val('sNombre'), documento: val('sDoc'), relacion: $('sRel').value, telefono: val('sTel') || null, correo: val('sMail') || null };
+}
+function encabezadoCarta() {
+  const p = S.parroquia || {};
+  const linea = [p.nit && 'NIT ' + p.nit, p.direccion, p.ciudad_expedicion, p.telefono && 'Tel. ' + p.telefono, p.correo].filter(Boolean).map(esc).join(' · ');
+  return `<div class="enc"><span>${esc(p.diocesis || '')}</span><b>${esc(p.nombre || '')}</b><span>${linea}</span></div>`;
+}
+function politicaHTML(enHoja) {
+  const p = S.parroquia || {};
+  const nom = esc(p.nombre || 'la Parroquia'), mail = esc(p.correo || RAYA);
+  const desde = p.politica_desde ? fecha(p.politica_desde, 'n') : RAYA;
+  return `${enHoja ? '<h1>Política de tratamiento de datos personales</h1>' : ''}
+<p>La ${nom} trata los datos personales de quienes solicitan documentos parroquiales conforme a la Ley Estatutaria 1581 de 2012 y al Decreto 1074 de 2015.</p>
+<p><b>1. Responsable.</b> ${nom}, NIT ${esc(p.nit || RAYA)}, ${esc(p.direccion || RAYA)}, ${esc(p.ciudad_expedicion || '')}. Correo: ${mail}. Teléfono: ${esc(p.telefono || RAYA)}.</p>
+<p><b>2. Datos que se tratan.</b> Nombres, documento de identidad, datos de contacto, parentesco con el titular de la partida y la información de los libros sacramentales.</p>
+<p><b>3. Finalidades.</b></p>
+<ul><li>Buscar, expedir y entregar partidas, certificados, actas y paz y salvos.</li><li>Registrar y conservar los sacramentos en los libros parroquiales.</li><li>Verificar la identidad de quien solicita y llevar registro de las solicitudes.</li><li>Comunicarse con el solicitante sobre su trámite.</li></ul>
+<p><b>4. Datos sensibles y de menores.</b> Los registros sacramentales revelan convicciones religiosas y son datos sensibles. La Parroquia los trata dentro de su finalidad religiosa y solo respecto de sus fieles (art. 6, literal c, Ley 1581). Responder preguntas sobre datos sensibles es facultativo. Los datos de menores los suministra y autoriza su representante legal, respetando el interés superior del menor.</p>
+<p><b>5. Entrega de documentos.</b> Las partidas se entregan solo al titular, a sus padres o representante legal, a sus causahabientes, a quien presente autorización escrita del titular o a autoridad competente.</p>
+<p><b>6. Conservación.</b> Los libros sacramentales se conservan de forma permanente como archivo parroquial. Sobre ellos procede la corrección o actualización mediante nota marginal, conforme a la ley y al derecho canónico; no procede su supresión. Los formatos de solicitud se conservan mientras sean necesarios para el trámite y su control.</p>
+<p><b>7. Derechos del titular.</b> Conocer, actualizar y rectificar sus datos; pedir prueba de la autorización; ser informado del uso dado a sus datos; revocar la autorización cuando no exista deber de conservar la información; presentar quejas ante la Superintendencia de Industria y Comercio; y acceder gratis a sus datos.</p>
+<p><b>8. Consultas y reclamos.</b> Por escrito en el despacho parroquial o al correo ${mail}, con nombre, documento y descripción de la solicitud. Las consultas se responden en máximo 10 días hábiles (prorrogables 5) y los reclamos en máximo 15 días hábiles (prorrogables 8).</p>
+<p><b>9. Seguridad.</b> La información se guarda en archivo físico custodiado y en el sistema Liber, con acceso restringido al párroco, vicarios y secretaría.</p>
+<p><b>10. Vigencia.</b> Esta política rige desde el ${desde} y se publica en el despacho parroquial. Los cambios sustanciales se informarán antes de aplicarlos.</p>`;
+}
+// d = null → formato en blanco para llenar a mano
+function autorizacionHTML(d) {
+  const p = S.parroquia || {};
+  const c = x => x ? esc(x) : '';
+  const fila = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  const rel = d ? c(d.sol.relacion) : 'Titular · Padre/madre · Representante legal · Autorizado por escrito · Heredero · Autoridad';
+  const ubic = d && (d.libro || d.folio || d.numero) ? `Libro ${c(d.libro)} · Folio ${c(d.folio)} · Nº ${c(d.numero)}` : '';
+  return `${encabezadoCarta()}
+<h1>Solicitud de documento y autorización de tratamiento de datos</h1>
+<p>Fecha: ${d ? fecha(hoy(), 'n') : '_____ / _____ / ________'}</p>
+<h3>Datos del solicitante</h3>
+<table>${fila('Nombres y apellidos', d ? c(d.sol.nombre) : '')}${fila('Tipo y número de documento', d ? c(d.sol.documento) : '')}${fila('Teléfono', d ? c(d.sol.telefono) : '')}${fila('Correo electrónico', d ? c(d.sol.correo) : '')}${fila('Relación con el titular de la partida', rel)}</table>
+<h3>Documento solicitado</h3>
+<table>${fila('Tipo de documento', d ? c(d.tipo) : 'Bautismo · Confirmación · Primera comunión · Matrimonio · Exequias · Paz y salvo · Otro')}${fila('Titular de la partida', d ? c(d.nombre) : '')}${fila('Fecha del sacramento', d ? c(d.fecha) : '')}${fila('Libro / folio / número', ubic)}</table>
+<h3>Autorización</h3>
+<p class="txt">Declaro que conozco la Política de tratamiento de datos personales de la ${c(p.nombre) || 'Parroquia'} y autorizo de manera previa, expresa e informada el tratamiento de mis datos y de los datos de la partida solicitada para buscar, expedir y entregar el documento y llevar registro de esta solicitud, conforme a la Ley 1581 de 2012.</p>
+<p class="txt">Entiendo que los registros sacramentales revelan convicciones religiosas y son datos sensibles, y que no estoy obligado(a) a suministrar datos sensibles adicionales a los necesarios para el trámite. Cuando la partida es de un menor, actúo como su representante legal. Cuando no soy el titular, declaro que tengo legitimidad o autorización escrita para solicitarla.</p>
+<p class="txt">Conozco mis derechos a conocer, actualizar y rectificar mis datos y a presentar consultas o reclamos en el despacho parroquial${p.correo ? ' o al correo ' + c(p.correo) : ''}.</p>
+<div class="firmas"><div><div class="linea">Firma del solicitante</div><p style="margin-top:14pt">Nombre: ${d ? c(d.sol.nombre) : '_______________________________'} &nbsp; Documento: ${d ? c(d.sol.documento) : '________________'}</p></div><div class="huella">Huella (opcional)</div></div>
+<div class="ofi">Espacio para la Parroquia · Recibido por: ____________________________ · Fecha: ______________</div>`;
+}
+function imprimirCarta(html) {
+  $('impDoc').innerHTML = html;
+  document.body.classList.add('carta');
+  $('pagesize').textContent = '@page{size:21.6cm 27.9cm;margin:1.6cm 2cm}';
+  setTimeout(() => {
+    window.print();
+    document.body.classList.remove('carta');
+    $('impDoc').innerHTML = '';
+    layout(); // devuelve el tamaño oficio del acta
+  }, 50);
+}
+$('btnAut').addEventListener('click', () => {
+  const sol = leerSolicitante();
+  if (!sol.nombre || !sol.documento) { toast('Escriba el nombre y el documento de quien solicita.', true); return $(sol.nombre ? 'sDoc' : 'sNombre').focus(); }
+  const f = leerForm();
+  imprimirCarta(autorizacionHTML({ sol, tipo: TIPOS[S.tipo], nombre: f.nombre, libro: f.libro, folio: f.folio, numero: f.numero, fecha: f.fecha ? fecha(f.fecha, 'n') : '' }));
+});
+function pintarDescargas() {
+  $('descPolitica').innerHTML = politicaHTML();
+  const p = S.parroquia || {}, faltan = [!p.nit && 'NIT', !p.direccion && 'dirección', !p.correo && 'correo', !p.telefono && 'teléfono', !p.politica_desde && 'fecha de vigencia de la política'].filter(Boolean);
+  $('descAviso').textContent = faltan.length ? `Para completar la política, el administrador debe llenar en Parroquia: ${faltan.join(', ')}.` : '';
+}
+$('dlPolitica').addEventListener('click', () => imprimirCarta(encabezadoCarta() + politicaHTML(true)));
+$('dlFormato').addEventListener('click', () => imprimirCarta(autorizacionHTML(null)));
 
 /* =====================================================================
    MI CUENTA: correo de ingreso y contraseña
