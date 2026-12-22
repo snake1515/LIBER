@@ -164,28 +164,109 @@ $('iTipo').innerHTML = tipoOpts();
 $('lTipo').innerHTML = tipoOpts();
 
 /* =====================================================================
-   EXPEDIR (acta de bautismo)
+   EXPEDIR: una plantilla por tipo de acta
    ===================================================================== */
-const CAMPOS = ['fNac', 'lNac', 'nuip', 'padre', 'madre', 'abP', 'abM', 'padrinos', 'minOtro', 'dfOtro'];
+// Definición de cada acta: campos del formulario y texto que se imprime.
+// Tipos de campo: texto (por defecto), date, num, sexo, civil. full = ocupa toda la fila.
+const ACTAS = {
+  bautismo: {
+    titulo: 'ACTA DE BAUTISMO', fecha: 'Fecha del bautismo', ministro: 'Ministro que bautizó', persona: 'Bautizado',
+    grupos: [
+      ['Datos del bautizado', [['sexo', 'Sexo', 'sexo'], ['fNac', 'Fecha de nacimiento', 'date'], ['lNac', 'Lugar de nacimiento'], ['nuip', 'NUIP (opcional)']]],
+      ['Familia y padrinos', [['padre', 'Padre'], ['madre', 'Madre'], ['abP', 'Abuelos paternos', 0, 1], ['abM', 'Abuelos maternos', 0, 1], ['padrinos', 'Padrinos', 0, 1]]]
+    ],
+    texto: (d, k) => `En la ${k.PAR}, a ${k.F}, ${k.MIN} bautizó solemnemente a ${d.sexo === 'f' ? 'una niña nacida' : 'un niño nacido'} en ${k.v('lNac', '____')}, el ${k.f(d.fNac)}, a quien llamó <b>${k.NOM}</b>.${d.nuip ? ` NUIP: ${k.v('nuip')}.` : ''} ${k.hijo} de: ${k.v('padre')} y ${k.v('madre')}. Abuelos Paternos: ${k.v('abP')}. Abuelos Maternos: ${k.v('abM')}. Padrinos: ${k.v('padrinos')}. Doy fe: ${k.FE}`
+  },
+  confirmacion: {
+    titulo: 'ACTA DE CONFIRMACIÓN', fecha: 'Fecha de la confirmación', ministro: 'Ministro que confirmó', persona: 'Confirmado',
+    grupos: [
+      ['Datos del confirmado', [['sexo', 'Sexo', 'sexo'], ['bauParroquia', 'Bautizado(a) en la parroquia', 0, 1]]],
+      ['Familia y padrino', [['padre', 'Padre'], ['madre', 'Madre'], ['padrinos', 'Padrino o madrina', 0, 1]]]
+    ],
+    texto: (d, k) => `En la ${k.PAR}, a ${k.F}, ${k.MIN} administró el Sacramento de la Confirmación a: <b>${k.NOM}</b>. ${d.sexo === 'f' ? 'Bautizada' : 'Bautizado'} en la Parroquia ${k.v('bauParroquia')}. ${k.hijo} de: ${k.v('padre')} y de ${k.v('madre')}. Padrino (Madrina): ${k.v('padrinos')}. Doy fe: ${k.FE}`
+  },
+  primera_comunion: {
+    titulo: 'ACTA DE PRIMERA COMUNIÓN', fecha: 'Fecha de la primera comunión', ministro: 'Ministro', persona: 'Comulgante',
+    grupos: [
+      ['Datos del comulgante', [['sexo', 'Sexo', 'sexo'], ['bauParroquia', 'Bautizado(a) en la parroquia', 0, 1]]],
+      ['Familia y padrino', [['padre', 'Padre'], ['madre', 'Madre'], ['padrinos', 'Padrino o madrina (opcional)', 0, 1]]]
+    ],
+    texto: (d, k) => `En la ${k.PAR}, a ${k.F}, ${k.MIN} administró por primera vez el Sacramento de la Eucaristía a: <b>${k.NOM}</b>, ${k.hijo.toLowerCase()} de ${k.v('padre')} y de ${k.v('madre')}, ${d.sexo === 'f' ? 'bautizada' : 'bautizado'} en la Parroquia ${k.v('bauParroquia')}.${d.padrinos ? ` Padrino (Madrina): ${k.v('padrinos')}.` : ''} Doy fe: ${k.FE}`
+  },
+  matrimonio: {
+    titulo: 'ACTA DE MATRIMONIO', fecha: 'Fecha del matrimonio', ministro: 'Presbítero que presenció', persona: null, enLinea: true,
+    grupos: [
+      ['Esposo', [['novio', 'Nombre completo del esposo', 0, 1], ['novioPadre', 'Padre'], ['novioMadre', 'Madre'], ['novioBau', 'Bautizado en la parroquia', 0, 1], ['novioBauF', 'Fecha de bautismo', 'date']]],
+      ['Esposa', [['novia', 'Nombre completo de la esposa', 0, 1], ['noviaPadre', 'Padre'], ['noviaMadre', 'Madre'], ['noviaBau', 'Bautizada en la parroquia', 0, 1], ['noviaBauF', 'Fecha de bautismo', 'date']]],
+      ['Testigos y expediente', [['testigos', 'Testigos', 0, 1], ['expediente', 'Expediente Nº (no se imprime)'], ['dispensa', 'Dispensa de proclamas o impedimentos (no se imprime)', 0, 1]]]
+    ],
+    nombre: d => [d.novio, d.novia].filter(Boolean).join(' y '),
+    cabecera: d => [d.novio, d.novia].map(x => (x || '').toUpperCase()),
+    texto: (d, k) => {
+      const fila = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+      const persona = (n, hija) => `<tr><td colspan="2" class="mn"><b>${k.esc((d[n] || '______').toUpperCase())}</b></td></tr>` +
+        fila(hija ? 'Hija de:' : 'Hijo de:', `${k.v(n + 'Padre')}<br>${k.v(n + 'Madre')}`) +
+        fila(hija ? 'Bautizada en la Parroquia:' : 'Bautizado en la Parroquia:', k.v(n + 'Bau')) +
+        fila('Fecha:', k.f(d[n + 'BauF'], 'n'));
+      return `En la ${k.PARt}, a ${k.F}, cumplidas las prescripciones canónicas, ${k.MIN}, presenció el matrimonio que contrajo:` +
+        `<table class="mt">${persona('novio')}${persona('novia', 1)}${fila('<b>TESTIGOS:</b>', k.v('testigos'))}</table>Doy fe: ${k.FE}`;
+    }
+  },
+  exequias: {
+    titulo: 'ACTA DE EXEQUIAS', fecha: 'Fecha de las exequias', ministro: 'Ministro que ofició', persona: 'Difunto',
+    grupos: [
+      ['Datos del difunto', [['sexo', 'Sexo', 'sexo'], ['edad', 'Edad (años)', 'num'], ['cc', 'Cédula'], ['civil', 'Estado civil', 'civil'], ['conyuge', 'Cónyuge (opcional)']]],
+      ['Familia y fallecimiento', [['padre', 'Padre'], ['madre', 'Madre'], ['causa', 'Murió de'], ['lugar', 'Lugar de fallecimiento'], ['sacramentos', 'Recibió los sacramentos de', 0, 1]]]
+    ],
+    texto: (d, k) => {
+      const f = d.sexo === 'f';
+      return `En la ${k.PAR}, a ${k.F}, fue ${f ? 'sepultada' : 'sepultado'} canónicamente el cadáver de <b>${k.NOM}</b>, de ${k.v('edad', '____')} años de edad${d.cc ? `, ${f ? 'identificada' : 'identificado'} con C.C. ${k.v('cc')}` : ''}, ${k.hijo.toLowerCase()} de ${k.v('padre')} y de ${k.v('madre')}. Estado civil: ${k.v('civil')}${d.conyuge ? `, con ${k.v('conyuge')}` : ''}. Murió de ${k.v('causa')}${d.lugar ? ` en ${k.v('lugar')}` : ''}. Recibió los sacramentos de: ${k.v('sacramentos')}.${k.minDado ? ` Ofició ${k.MIN}.` : ''} Doy fe: ${k.FE}`;
+    }
+  }
+};
+const CIVIL = ['Soltero(a)', 'Casado(a)', 'Viudo(a)', 'Unión libre'];
+S.tipo = 'bautismo';
+const camposTipo = t => ACTAS[t].grupos.flatMap(g => g[1].map(c => c[0]));
+
+function pintarCampos() {
+  const a = ACTAS[S.tipo];
+  document.querySelectorAll('#tipos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === S.tipo));
+  $('fLabel').textContent = a.fecha; $('mLabel').textContent = a.ministro;
+  $('nombreCard').hidden = !a.persona; if (a.persona) $('nLabel').textContent = a.persona;
+  $('dTit').textContent = a.titulo;
+  const ctl = ([id, label, tipo, full]) => {
+    const x = 'x_' + id, cls = full ? ' class="full"' : '';
+    if (tipo === 'sexo') return `<label${cls}>${label}<select id="${x}"><option value="m">Masculino</option><option value="f">Femenino</option></select></label>`;
+    if (tipo === 'civil') return `<label${cls}>${label}<select id="${x}"><option value=""></option>${CIVIL.map(c => `<option>${c}</option>`).join('')}</select></label>`;
+    return `<label${cls}>${label}<input id="${x}"${tipo === 'date' ? ' type="date"' : tipo === 'num' ? ' type="number" min="0"' : ''}></label>`;
+  };
+  $('tipoCampos').innerHTML = a.grupos.map(([t, cs], i) => `<div class="card"><h2>${t}</h2><div class="grid">${cs.map(ctl).join('')}</div>${i === a.grupos.length - 1 ? '<p class="hint">Si un dato no aparece en el libro, déjelo vacío: se imprime «No registra».</p>' : ''}</div>`).join('');
+  dlLibros(S.tipo);
+}
+$('tipos').addEventListener('click', e => {
+  const b = e.target.closest('button[data-t]'); if (!b || b.dataset.t === S.tipo) return;
+  S.tipo = b.dataset.t; nuevaPartida();
+});
 
 function nuevaPartida() {
-  S.reg = null; reiniciarManual();
-  ['libro', 'folio', 'numero', 'nombre', 'fBau', 'notas', 'papel', ...CAMPOS].forEach(id => { $(id).value = ''; });
-  $('sexoM').checked = true;
+  S.reg = null; reiniciarManual(); pintarCampos();
+  ['libro', 'folio', 'numero', 'nombre', 'fBau', 'notas', 'papel', 'minOtro', 'dfOtro'].forEach(id => { $(id).value = ''; });
   const firstAct = S.clerigos.find(c => c.activo);
   if (firstAct) { $('ministro').value = firstAct.id; $('doyfe').value = firstAct.id; }
+  else { $('ministro').value = 'otro'; $('doyfe').value = 'otro'; }
   $('banner').style.display = 'none';
   $('estadoReg').textContent = 'Partida nueva: se guardará en el libro digital al guardar o imprimir.';
   render();
 }
 
 function cargarPartida(r) {
-  S.reg = r; reiniciarManual();
+  S.tipo = r.tipo; S.reg = r; reiniciarManual(); pintarCampos();
   const d = r.datos || {};
   $('libro').value = r.libro; $('folio').value = r.folio; $('numero').value = r.numero;
   $('nombre').value = r.nombre; $('fBau').value = r.fecha || '';
-  CAMPOS.forEach(id => { $(id).value = d[id] || ''; });
-  (d.sexo === 'f' ? $('sexoF') : $('sexoM')).checked = true;
+  camposTipo(r.tipo).forEach(id => { const el = $('x_' + id); if (el) el.value = d[id] ?? (el.tagName === 'SELECT' ? el.options[0].value : ''); });
+  if (r.tipo === 'matrimonio' && !d.novio && r.nombre) { const [a, b] = r.nombre.split(' y '); $('x_novio').value = a || ''; $('x_novia').value = b || ''; }
+  $('minOtro').value = d.minOtro || ''; $('dfOtro').value = d.dfOtro || '';
   const sel = (id, cid, otro) => { $(id).value = cid && S.clerigos.some(c => c.id === cid) ? cid : (otro ? 'otro' : (S.clerigos.find(c => c.activo)?.id || 'otro')); };
   sel('ministro', d.ministro_id, d.minOtro); sel('doyfe', d.doyfe_id, d.dfOtro);
   $('notas').value = (r.notas_marginales || []).join('\n');
@@ -195,7 +276,6 @@ function cargarPartida(r) {
     ban.style.display = 'block';
     ban.textContent = `Completando acta desde el índice${r.fecha_aprox ? ' (' + r.fecha_aprox + ')' : ''}. Abra el libro ${r.libro}, folio ${r.folio} y digite los datos que faltan.` +
       (r.referencia ? ` Referencia: ${r.referencia}.` : '') + (r.dudosos ? ` Por verificar: ${r.dudosos}.` : '');
-    if (!r.fecha) $('fBau').value = '';
   } else ban.style.display = 'none';
   $('estadoReg').textContent = r.estado === 'completa'
     ? `Acta completa · actualizada ${new Date(r.updated_at).toLocaleDateString('es-CO')}`
@@ -203,16 +283,20 @@ function cargarPartida(r) {
   render();
 }
 
-function leerForm() {
-  const datos = { sexo: $('sexoF').checked ? 'f' : 'm' };
-  CAMPOS.forEach(id => { const v = val(id); if (v) datos[id] = v; });
+function leerDatos() {
+  const datos = {};
+  camposTipo(S.tipo).forEach(id => { const el = $('x_' + id); const v = el ? el.value.trim() : ''; if (v) datos[id] = v; });
   const m = $('ministro').value, df = $('doyfe').value;
-  if (m && m !== 'otro') { datos.ministro_id = m; delete datos.minOtro; }
-  if (df && df !== 'otro') { datos.doyfe_id = df; delete datos.dfOtro; }
+  if (m && m !== 'otro') datos.ministro_id = m; else if (val('minOtro')) datos.minOtro = val('minOtro');
+  if (df && df !== 'otro') datos.doyfe_id = df; else if (val('dfOtro')) datos.dfOtro = val('dfOtro');
+  return datos;
+}
+function leerForm() {
+  const a = ACTAS[S.tipo], datos = leerDatos();
   return {
-    tipo: 'bautismo',
+    tipo: S.tipo,
     libro: val('libro'), folio: val('folio'), numero: val('numero'),
-    nombre: val('nombre'),
+    nombre: a.nombre ? a.nombre(datos) : val('nombre'),
     fecha: $('fBau').value || null,
     estado: 'completa',
     datos,
@@ -221,21 +305,27 @@ function leerForm() {
 }
 
 function render() {
-  const fem = $('sexoF').checked, modo = $('fmt').value;
+  const a = ACTAS[S.tipo], d = leerDatos(), modo = $('fmt').value;
   const cl = id => S.clerigos.find(c => c.id === id);
   const mc = cl($('ministro').value), dc = cl($('doyfe').value), fc = cl($('firma').value);
   $('minOtroL').hidden = $('ministro').value !== 'otro';
   $('dfOtroL').hidden = $('doyfe').value !== 'otro';
-  const ministro = mc ? `${mc.tratamiento} ${mc.nombre}` : (val('minOtro') || '__________');
-  const doyfe = dc ? `${dc.nombre}, ${dc.abreviatura}` : (val('dfOtro') || '__________');
-  const nr = s => s || 'No registra';
-  const nom = val('nombre').toUpperCase();
-  $('dRef').innerHTML = `LIBRO ${esc(val('libro'))}<br>FOLIO ${esc(val('folio'))}<br>NÚMERO ${esc(val('numero'))}`;
-  $('dName').textContent = nom;
-  if (!S.manual) {
-    const nuip = val('nuip') ? ` NUIP: ${esc(val('nuip'))}.` : '';
-    $('dBody').innerHTML = `En la ${esc((S.parroquia?.nombre || '').toUpperCase())}, a ${fecha($('fBau').value, modo)}, ${esc(ministro)} bautizó solemnemente a ${fem ? 'una niña nacida' : 'un niño nacido'} en ${esc(val('lNac') || '____')}, el ${fecha($('fNac').value, modo)}, a quien llamó <b>${esc(nom)}</b>.${nuip} ${fem ? 'Hija' : 'Hijo'} de: ${esc(nr(val('padre')))} y ${esc(nr(val('madre')))}. Abuelos Paternos: ${esc(nr(val('abP')))}. Abuelos Maternos: ${esc(nr(val('abM')))}. Padrinos: ${esc(nr(val('padrinos')))}. Doy fe: ${esc(doyfe)}`;
-  }
+  const nomPar = S.parroquia?.nombre || '';
+  const k = {
+    esc, PAR: esc(nomPar.toUpperCase()), PARt: esc(nomPar),
+    F: fecha($('fBau').value, modo), f: (s, m) => fecha(s, m || modo),
+    MIN: esc(mc ? `${mc.tratamiento} ${mc.nombre}` : (val('minOtro') || '__________')),
+    minDado: !!(mc || val('minOtro')),
+    FE: esc(dc ? `${dc.nombre}, ${dc.abreviatura}` : (val('dfOtro') || '__________')),
+    NOM: esc(val('nombre').toUpperCase()),
+    hijo: d.sexo === 'f' ? 'Hija' : 'Hijo',
+    v: (id, vacio) => esc(d[id] || (vacio ?? 'No registra'))
+  };
+  $('dRef').innerHTML = a.enLinea
+    ? `LIBRO ${esc(val('libro'))} &nbsp;&nbsp; FOLIO ${esc(val('folio'))} &nbsp;&nbsp; NUMERAL ${esc(val('numero'))}`
+    : `LIBRO ${esc(val('libro'))}<br>FOLIO ${esc(val('folio'))}<br>NÚMERO ${esc(val('numero'))}`;
+  $('dName').innerHTML = a.cabecera ? a.cabecera(d).map(esc).join('<br>') : k.NOM;
+  if (!S.manual) $('dBody').innerHTML = a.texto(d, k);
   const notas = $('notas').value.split('\n').map(s => s.trim()).filter(Boolean);
   $('dNotes').innerHTML = notas.length ? notas.map(esc).join('<br>') : 'SIN ANOTACIÓN MARGINAL EN LA FECHA';
   $('dExp').textContent = `Es fiel copia del original expedida en ${S.parroquia?.ciudad_expedicion || ''}, el ${fecha($('fExp').value, 'n')}.`;
@@ -247,7 +337,7 @@ function render() {
 function layout() {
   const sh = $('sheet'), doc = $('doc');
   sh.style.height = $('size').value + 'cm';
-  $('pagesize').textContent = `@page{size:21.6cm ${$('size').value}cm;margin:0}`;
+  $('pagesize').textContent = `@page{size:21.6cm ${$('size').value}cm;margin:0}@media print{#sheet{height:${(+$('size').value - 0.1).toFixed(1)}cm!important}}`;
   sh.classList.toggle('nopre', !$('showPre').checked);
   doc.style.top = (+$('mTop').value || 0) + 'cm';
   doc.style.left = doc.style.right = (+$('mSide').value || 0) + 'cm';
@@ -279,7 +369,7 @@ $('vPrev').addEventListener('click', () => setVista('preview'));
 
 async function guardarPartida(silencioso) {
   const r = leerForm();
-  if (!r.libro || !r.folio || !r.numero || !r.nombre) { toast('Libro, folio, número y nombre son obligatorios.', true); return null; }
+  if (!r.libro || !r.folio || !r.numero || !r.nombre) { toast(S.tipo === 'matrimonio' ? 'Libro, folio, número y nombres de los esposos son obligatorios.' : 'Libro, folio, número y nombre son obligatorios.', true); return null; }
   const base = S.reg?.id
     ? sb.from('registros').update(r).eq('id', S.reg.id)
     : sb.from('registros').insert({ ...r, parroquia_id: S.parroquia.id });
@@ -308,7 +398,7 @@ $('btnImprimir').addEventListener('click', async () => {
   const reg = await guardarPartida(true);
   if (!reg) return;
   const { error } = await sb.from('expediciones').insert({
-    parroquia_id: S.parroquia.id, registro_id: reg.id, tipo: 'bautismo',
+    parroquia_id: S.parroquia.id, registro_id: reg.id, tipo: S.tipo,
     fecha: $('fExp').value || hoy(), firmante_id: $('firma').value,
     papel_numero: val('papel') || null,
     texto: { html: $('doc').innerHTML, editado_a_mano: S.manual }
@@ -341,7 +431,7 @@ async function buscar() {
       <td>L ${esc(r.libro)} · F ${esc(r.folio)} · Nº ${esc(r.numero)}${r.numero_alt ? ` <span class="muted">(${esc(r.numero_alt)})</span>` : ''}</td>
       <td>${esc(r.fecha ? r.fecha.slice(0, 4) : (r.fecha_aprox || r.anio || ''))}</td>
       <td><span class="tag ${r.estado === 'completa' ? 'ok' : 'idx'}">${r.estado === 'completa' ? 'Acta completa' : 'Solo índice'}</span></td>
-      <td class="act">${r.tipo === 'bautismo' ? `<button class="btn sm pri" data-exp="${i}">${r.estado === 'completa' ? 'Expedir' : 'Completar acta'}</button>` : '<span class="muted">Acta en próxima fase</span>'}
+      <td class="act"><button class="btn sm pri" data-exp="${i}">${r.estado === 'completa' ? 'Expedir' : 'Completar acta'}</button>
         <button class="btn sm" data-ed="${i}">Editar índice</button></td></tr>`).join('')
     || '<tr><td colspan="6" class="muted">No hay partidas que coincidan.</td></tr>';
 }

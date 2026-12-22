@@ -139,15 +139,22 @@ dialog::backdrop{background:#101e3d99}
 #doc .sig{margin-top:2.4cm}
 #doc .sig b{display:block;text-transform:uppercase}
 
+#doc .mt{width:100%;border-collapse:collapse;margin:.35cm 0 .35cm}
+#doc .mt td{vertical-align:top;padding:.04cm 0}
+#doc .mt td:first-child{width:46%;padding-right:.4cm}
+#doc .mt .mn{padding-top:.3cm}
+
 /* ----- impresión: solo la hoja, a tamaño real ----- */
 @media print{
-  body{background:#fff}
-  body *{visibility:hidden}
-  #sheet,#sheet *{visibility:visible}
-  #sheet{position:fixed;left:0;top:0;box-shadow:none}
-  .fit{transform:none!important}
+  html,body{background:#fff!important;margin:0!important;padding:0!important}
+  #login,.top,.foot,#toast,dialog,.switch,.form,.tools,.view:not(#v-expedir){display:none!important}
+  #app,#v-expedir{display:block!important}
+  .exp{display:block!important;padding:0!important;margin:0!important;max-width:none!important}
+  .pv{display:block!important;position:static!important}
+  .stage{padding:0!important;border:0!important;background:none!important;border-radius:0!important;overflow:visible!important}
+  .fit{transform:none!important;width:auto!important;height:auto!important}
+  #sheet{box-shadow:none!important;margin:0!important;break-after:avoid;page-break-after:avoid}
   #doc .body{background:none!important;box-shadow:none!important}
   body:not(.prueba) .pre{display:none!important}
-  body.prueba .pre{display:grid!important;background:none}
-  body.prueba .pre.head{display:flex!important}
+  body.prueba .pre{background:none!important}
 }

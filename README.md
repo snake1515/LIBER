@@ -8,9 +8,9 @@ de datos, autenticación y seguridad. Igual que la tienda JK2M: **Static Site gr
 se duerme**. Una tarea de GitHub (`.github/workflows/supabase-activo.yml`) llama a Supabase
 cada 3 días para que el plan gratuito no pause el proyecto.
 
-## Qué hace (fase 1)
+## Qué hace
 
-- **Expedir acta de bautismo:** formulario + vista previa en vivo sobre hoja oficio
+- **Expedir actas de bautismo, confirmación, primera comunión, matrimonio y exequias:** formulario + vista previa en vivo sobre hoja oficio
   (21,6 × 33 o 21,6 × 35,6 cm), con las zonas preimpresas del papel marcadas, fechas en
   letras o números, notas marginales y edición manual del texto de una copia.
 - **Imprimir y registrar:** guarda la partida, registra la copia (fecha, quién firmó,
@@ -30,8 +30,8 @@ cada 3 días para que el plan gratuito no pause el proyecto.
   (escribe) y `consulta` (solo lee). Cada corrección de una partida guarda la versión
   anterior en `registros_historial`.
 
-Próxima fase: actas de confirmación, primera comunión, matrimonio y exequias (el índice ya
-las admite), constancias, notas marginales automáticas, fotos de folios e importación desde Excel.
+Próxima fase: constancias (paz y salvo, idoneidad de padrinos, soltería), notas marginales
+automáticas, fotos de folios e importación desde Excel.
 
 ## Puesta en marcha (todo desde la web, sin consola)
 

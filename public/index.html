@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261222a">
+<link rel="stylesheet" href="styles.css?v=20261222b">
 <style id="pagesize">@page{size:21.6cm 33cm;margin:0}</style>
 </head>
 <body>
@@ -63,12 +63,12 @@
   <div class="exp" id="exp" data-view="form">
     <div class="form" id="fm">
       <div class="card">
-        <div class="types" role="group" aria-label="Tipo de acta">
-          <button aria-pressed="true">Bautismo</button>
-          <button disabled title="Próxima fase">Confirmación</button>
-          <button disabled title="Próxima fase">Primera comunión</button>
-          <button disabled title="Próxima fase">Matrimonio</button>
-          <button disabled title="Próxima fase">Exequias</button>
+        <div class="types" role="group" aria-label="Tipo de acta" id="tipos">
+          <button data-t="bautismo" aria-pressed="true">Bautismo</button>
+          <button data-t="confirmacion" aria-pressed="false">Confirmación</button>
+          <button data-t="primera_comunion" aria-pressed="false">Primera comunión</button>
+          <button data-t="matrimonio" aria-pressed="false">Matrimonio</button>
+          <button data-t="exequias" aria-pressed="false">Exequias</button>
         </div>
         <div class="estado" id="estadoReg"></div>
         <div class="banner" id="banner"></div>
@@ -91,39 +91,22 @@
       <div class="card">
         <h2>Sacramento</h2>
         <div class="grid">
-          <label>Fecha del bautismo<input id="fBau" type="date"></label>
-          <label>Ministro que bautizó<select id="ministro"></select></label>
+          <label><span id="fLabel">Fecha del bautismo</span><input id="fBau" type="date"></label>
+          <label><span id="mLabel">Ministro que bautizó</span><select id="ministro"></select></label>
           <label class="full" id="minOtroL" hidden>Nombre del ministro, como va en el texto<input id="minOtro" placeholder="Ej.: el Presbítero José Gustavo Acero"></label>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Bautizado</h2>
-        <div class="grid">
-          <label class="full">Nombre completo<input id="nombre" required></label>
-          <div class="seg full" role="radiogroup" aria-label="Sexo">
-            <label><input type="radio" name="sexo" id="sexoM" value="m" checked>Niño</label>
-            <label><input type="radio" name="sexo" id="sexoF" value="f">Niña</label>
-          </div>
-          <label>Fecha de nacimiento<input id="fNac" type="date"></label>
-          <label>Lugar de nacimiento<input id="lNac"></label>
-          <label class="full">NUIP (opcional)<input id="nuip" inputmode="numeric"></label>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Familia y padrinos</h2>
-        <div class="grid">
-          <label>Padre<input id="padre"></label>
-          <label>Madre<input id="madre"></label>
-          <label class="full">Abuelos paternos<input id="abP"></label>
-          <label class="full">Abuelos maternos<input id="abM"></label>
-          <label class="full">Padrinos<input id="padrinos"></label>
           <label class="full">Doy fe<select id="doyfe"></select></label>
           <label class="full" id="dfOtroL" hidden>Nombre de quien da fe, como va en el texto<input id="dfOtro" placeholder="Ej.: José Gustavo Acero, Pbro."></label>
         </div>
-        <p class="hint">Si un dato no aparece en el libro, déjelo vacío: se imprime «No registra».</p>
       </div>
+
+      <div class="card" id="nombreCard">
+        <h2 id="nLabel">Bautizado</h2>
+        <div class="grid">
+          <label class="full">Nombre completo<input id="nombre"></label>
+        </div>
+      </div>
+
+      <div id="tipoCampos" class="form"></div>
 
       <div class="card">
         <h2>Notas marginales</h2>
@@ -177,7 +160,7 @@
             <p class="c" id="dNit"></p>
             <p class="c" id="dDir"></p>
             <p class="c" id="dMail"></p>
-            <p class="t">ACTA DE BAUTISMO</p>
+            <p class="t" id="dTit">ACTA DE BAUTISMO</p>
             <p class="ref" id="dRef"></p>
             <p class="name" id="dName"></p>
             <p class="body" id="dBody"></p>
@@ -354,6 +337,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261222c"></script>
+<script src="app.js?v=20261222d"></script>
 </body>
 </html>
