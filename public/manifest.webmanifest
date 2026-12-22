@@ -1,0 +1,9 @@
+{
+  "name": "Liber · Gestión parroquial",
+  "short_name": "Liber",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5efe3",
+  "theme_color": "#1b3263",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

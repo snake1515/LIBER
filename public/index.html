@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liber · Gestión parroquial</title>
+<meta name="description" content="Liber: libros sacramentales, índice de partidas antiguas y expedición de actas parroquiales.">
+<meta name="theme-color" content="#1b3263">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261222a">
+<style id="pagesize">@page{size:21.6cm 33cm;margin:0}</style>
+</head>
+<body>
+
+<!-- ============ INGRESO ============ -->
+<div id="login" class="login" hidden>
+  <form id="loginForm" class="login-card">
+    <svg class="login-mark" width="44" height="54" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2v44M8 14h24" stroke="#c9a24d" stroke-width="4" stroke-linecap="round"/></svg>
+    <h1>Liber</h1>
+    <p class="sub">Gestión parroquial</p>
+    <label>Correo<input id="lgEmail" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="lgPass" type="password" autocomplete="current-password" required></label>
+    <button class="btn pri" id="lgBtn" type="submit">Ingresar</button>
+    <p class="err" id="lgErr" role="alert"></p>
+    <p class="by">Desarrollado por <b>soft<i>gest</i></b></p>
+  </form>
+</div>
+
+<!-- ============ APLICACIÓN ============ -->
+<div id="app" hidden>
+<header class="top">
+  <div class="in">
+    <div class="brand">
+      <svg width="34" height="42" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2v44M8 14h24" stroke="#c9a24d" stroke-width="4" stroke-linecap="round"/></svg>
+      <div>
+        <h1>Liber</h1>
+        <p id="hdrParroquia"></p>
+      </div>
+    </div>
+    <div class="who"><span id="hdrUser"></span><button class="link" id="salir">Salir</button></div>
+  </div>
+  <nav class="nav" aria-label="Secciones">
+    <a href="#expedir" data-v="expedir">Expedir acta</a>
+    <a href="#indice" data-v="indice">Índice</a>
+    <a href="#historial" data-v="historial">Expedidos</a>
+    <a href="#libros" data-v="libros">Libros</a>
+    <a href="#clerigos" data-v="clerigos">Clérigos</a>
+    <a href="#config" data-v="config">Parroquia</a>
+  </nav>
+</header>
+
+<!-- ---------- EXPEDIR ---------- -->
+<section class="view" id="v-expedir">
+  <div class="switch" role="group" aria-label="Vista">
+    <button id="vForm" aria-pressed="true">Formulario</button>
+    <button id="vPrev" aria-pressed="false">Vista previa</button>
+  </div>
+  <div class="exp" id="exp" data-view="form">
+    <div class="form" id="fm">
+      <div class="card">
+        <div class="types" role="group" aria-label="Tipo de acta">
+          <button aria-pressed="true">Bautismo</button>
+          <button disabled title="Próxima fase">Confirmación</button>
+          <button disabled title="Próxima fase">Primera comunión</button>
+          <button disabled title="Próxima fase">Matrimonio</button>
+          <button disabled title="Próxima fase">Exequias</button>
+        </div>
+        <div class="estado" id="estadoReg"></div>
+        <div class="banner" id="banner"></div>
+        <div class="row-btns">
+          <button class="btn" id="btnNuevo">Nueva partida</button>
+          <a class="btn" href="#indice">Buscar en el índice</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Registro en el libro</h2>
+        <div class="grid g3">
+          <label>Libro<input id="libro" list="dlLibros" required></label>
+          <label>Folio<input id="folio" required></label>
+          <label>Número<input id="numero" required></label>
+        </div>
+        <datalist id="dlLibros"></datalist>
+      </div>
+
+      <div class="card">
+        <h2>Sacramento</h2>
+        <div class="grid">
+          <label>Fecha del bautismo<input id="fBau" type="date"></label>
+          <label>Ministro que bautizó<select id="ministro"></select></label>
+          <label class="full" id="minOtroL" hidden>Nombre del ministro, como va en el texto<input id="minOtro" placeholder="Ej.: el Presbítero José Gustavo Acero"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Bautizado</h2>
+        <div class="grid">
+          <label class="full">Nombre completo<input id="nombre" required></label>
+          <div class="seg full" role="radiogroup" aria-label="Sexo">
+            <label><input type="radio" name="sexo" id="sexoM" value="m" checked>Niño</label>
+            <label><input type="radio" name="sexo" id="sexoF" value="f">Niña</label>
+          </div>
+          <label>Fecha de nacimiento<input id="fNac" type="date"></label>
+          <label>Lugar de nacimiento<input id="lNac"></label>
+          <label class="full">NUIP (opcional)<input id="nuip" inputmode="numeric"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Familia y padrinos</h2>
+        <div class="grid">
+          <label>Padre<input id="padre"></label>
+          <label>Madre<input id="madre"></label>
+          <label class="full">Abuelos paternos<input id="abP"></label>
+          <label class="full">Abuelos maternos<input id="abM"></label>
+          <label class="full">Padrinos<input id="padrinos"></label>
+          <label class="full">Doy fe<select id="doyfe"></select></label>
+          <label class="full" id="dfOtroL" hidden>Nombre de quien da fe, como va en el texto<input id="dfOtro" placeholder="Ej.: José Gustavo Acero, Pbro."></label>
+        </div>
+        <p class="hint">Si un dato no aparece en el libro, déjelo vacío: se imprime «No registra».</p>
+      </div>
+
+      <div class="card">
+        <h2>Notas marginales</h2>
+        <label>Una nota por línea<textarea id="notas" placeholder="Vacío = «Sin anotación marginal en la fecha»"></textarea></label>
+      </div>
+
+      <div class="card">
+        <h2>Expedición de la copia</h2>
+        <div class="grid">
+          <label>Fecha de expedición<input id="fExp" type="date"></label>
+          <label>Firma<select id="firma"></select></label>
+          <label>Nº papel de seguridad<input id="papel" inputmode="numeric" placeholder="Ej.: 1084927"></label>
+          <label>Fechas del acta<select id="fmt"><option value="l">En letras</option><option value="n">En números</option></select></label>
+        </div>
+        <p class="hint">El número del papel no se imprime: queda en el historial de expedidos.</p>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="btnGuardar">Guardar partida</button>
+        <button class="btn" id="btnPrueba">Imprimir prueba</button>
+        <button class="btn pri" id="btnImprimir">Imprimir y registrar</button>
+      </div>
+    </div>
+
+    <div class="pv" id="pv">
+      <div class="tools">
+        <div class="row">
+          <label>Tamaño<select id="size"><option value="33">Oficio 21,6 × 33 cm</option><option value="35.6">Oficio 21,6 × 35,6 cm</option></select></label>
+          <label>Margen sup. (cm)<input id="mTop" type="number" step="0.1"></label>
+          <label>Laterales (cm)<input id="mSide" type="number" step="0.1"></label>
+          <label>Letra (pt)<input id="fs" type="number" step="0.5"></label>
+        </div>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="showPre" checked>Mostrar zonas preimpresas</label>
+          <label class="chk"><input type="checkbox" id="edit">Editar texto final</label>
+        </div>
+        <div id="manual" class="manual">Texto editado a mano: los cambios del formulario ya no tocan el párrafo. <button class="btn" id="reset">Restablecer</button></div>
+        <div id="warn" class="warn">El texto llega a la zona del número del papel. Reduzca la letra o el margen superior.</div>
+      </div>
+      <div class="stage" id="stage"><div class="fit" id="fit">
+        <div class="sheet" id="sheet">
+          <div class="pre head"><small>Preimpreso en el papel</small>
+            <svg width="56" height="66" viewBox="0 0 56 66" aria-hidden="true"><path d="M4 4h48v28c0 16-12 26-24 30C16 58 4 48 4 32Z" fill="none" stroke="#9fb0d4" stroke-width="3"/><path d="M28 14v34M18 26h20" stroke="#c9a24d" stroke-width="3"/></svg>
+            <span id="preDio"></span>
+          </div>
+          <div class="pre tim">Timbre eclesiástico</div>
+          <div class="pre num"><small>Preimpreso</small>Nº ———</div>
+          <div id="doc">
+            <p class="c" id="dDio"></p>
+            <p class="c" id="dPar"></p>
+            <p class="c" id="dNit"></p>
+            <p class="c" id="dDir"></p>
+            <p class="c" id="dMail"></p>
+            <p class="t">ACTA DE BAUTISMO</p>
+            <p class="ref" id="dRef"></p>
+            <p class="name" id="dName"></p>
+            <p class="body" id="dBody"></p>
+            <p class="am">ANOTACIÓN MARGINAL</p>
+            <p class="notes" id="dNotes"></p>
+            <p id="dExp"></p>
+            <div class="sig"><b id="dFirma"></b><span id="dCargo"></span></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- ÍNDICE ---------- -->
+<section class="view" id="v-indice" hidden>
+  <div class="wrap">
+    <div class="card">
+      <h2>Buscar partidas</h2>
+      <div class="grid filters">
+        <label class="grow">Nombre, padres, padrinos o L/F<input id="q" type="search" placeholder="Ej.: Villamizar, l14 f87…"></label>
+        <label>Sacramento<select id="qTipo"><option value="">Todos</option></select></label>
+        <label>Estado<select id="qEstado"><option value="">Todos</option><option value="indice">Solo índice</option><option value="completa">Acta completa</option></select></label>
+      </div>
+      <p class="hint" id="qInfo"></p>
+      <div class="scroll"><table class="tbl stack" id="tRes"><thead><tr><th>Nombre</th><th>Sacramento</th><th>Libro / Folio / Nº</th><th>Año</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="card" id="idxCard">
+      <h2 id="idxTitulo">Agregar al índice</h2>
+      <p class="hint">Para indexar un libro por páginas: al guardar se conservan sacramento, libro y folio, y el número avanza solo.</p>
+      <div class="grid">
+        <label>Sacramento<select id="iTipo"></select></label>
+        <label>Libro<input id="iLibro" list="dlLibros"></label>
+        <label>Folio<input id="iFolio"></label>
+        <label>Número<input id="iNum"></label>
+        <label>Nº al margen (opcional)<input id="iAlt"></label>
+        <label class="full">Nombre completo<input id="iNombre"></label>
+        <label>Fecha exacta<input id="iFecha" type="date"></label>
+        <label>…o fecha aproximada<input id="iAprox" placeholder="Ej.: 1958, marzo de 1958"></label>
+        <label class="full">Padres o cónyuge (para distinguir homónimos)<input id="iRef"></label>
+        <label class="full">Datos ilegibles o por verificar<input id="iDud" placeholder="Ej.: apellido materno ilegible"></label>
+      </div>
+      <div class="actions">
+        <button class="btn" id="iCancelar" hidden>Cancelar edición</button>
+        <button class="btn pri" id="iGuardar">Guardar y siguiente</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- HISTORIAL ---------- -->
+<section class="view" id="v-historial" hidden>
+  <div class="wrap">
+    <div class="card">
+      <h2>Copias expedidas <small id="hInfo"></small></h2>
+      <div class="scroll"><table class="tbl stack" id="tHist"><thead><tr><th>Fecha</th><th>Nombre</th><th>Libro / Folio / Nº</th><th>Firmó</th><th>Papel Nº</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- LIBROS ---------- -->
+<section class="view" id="v-libros" hidden>
+  <div class="wrap two">
+    <div class="card">
+      <h2>Libros de la parroquia</h2>
+      <div class="scroll"><table class="tbl stack" id="tLib"><thead><tr><th>Sacramento</th><th>Libro</th><th>Años</th><th>Estado</th><th>Ubicación</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2 id="lTitulo">Agregar libro</h2>
+      <div class="grid">
+        <label>Sacramento<select id="lTipo"></select></label>
+        <label>Número del libro<input id="lNum"></label>
+        <label>Desde (año)<input id="lDesde" type="number"></label>
+        <label>Hasta (año)<input id="lHasta" type="number"></label>
+        <label>Estado físico<input id="lEstado" placeholder="Bueno, deteriorado…"></label>
+        <label>Ubicación<input id="lUbic" placeholder="Archivo, estante 2…"></label>
+        <label class="full">Notas<input id="lNotas"></label>
+      </div>
+      <div class="actions"><button class="btn" id="lCancelar" hidden>Cancelar</button><button class="btn pri" id="lGuardar">Guardar libro</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- CLÉRIGOS ---------- -->
+<section class="view" id="v-clerigos" hidden>
+  <div class="wrap two">
+    <div class="card">
+      <h2>Clérigos y personal</h2>
+      <div class="scroll"><table class="tbl stack" id="tCle"><thead><tr><th>Nombre</th><th>Cargo</th><th>Firma copias</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2 id="cTitulo">Agregar clérigo</h2>
+      <div class="grid">
+        <label class="full">Nombre completo<input id="cNombre"></label>
+        <label>Tratamiento en el texto<select id="cTrato"><option>el Presbítero</option><option>Monseñor</option><option>el Diácono</option><option>el Padre</option></select></label>
+        <label>Abreviatura en la firma<input id="cAbr" value="Pbro."></label>
+        <label>Cargo<select id="cCargo"><option>Párroco</option><option>Vicario Parroquial</option><option>Presbítero</option><option>Diácono</option><option>Obispo</option><option>Secretario(a)</option></select></label>
+        <label class="chk"><input type="checkbox" id="cFirma">Puede firmar copias</label>
+        <label class="chk"><input type="checkbox" id="cActivo" checked>Activo</label>
+      </div>
+      <div class="actions"><button class="btn" id="cCancelar" hidden>Cancelar</button><button class="btn pri" id="cGuardar">Guardar clérigo</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- PARROQUIA ---------- -->
+<section class="view" id="v-config" hidden>
+  <div class="wrap two">
+    <div class="card">
+      <h2>Datos de la parroquia</h2>
+      <p class="hint">Arman el encabezado de todas las actas. Solo el administrador puede cambiarlos.</p>
+      <div class="grid">
+        <label class="full">Diócesis<input id="pDio"></label>
+        <label class="full">Parroquia<input id="pNom"></label>
+        <label class="full">Dirección<input id="pDir"></label>
+        <label>NIT<input id="pNit"></label>
+        <label>Teléfono<input id="pTel"></label>
+        <label class="full">Correo<input id="pMail"></label>
+        <label class="full">Ciudad de expedición<input id="pCiudad"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Impresión por defecto</h2>
+      <p class="hint">Calibre con «Imprimir prueba» en hoja blanca, ajuste aquí y guarde.</p>
+      <div class="grid">
+        <label>Tamaño<select id="pAlto"><option value="33">Oficio 21,6 × 33 cm</option><option value="35.6">Oficio 21,6 × 35,6 cm</option></select></label>
+        <label>Fechas<select id="pFmt"><option value="l">En letras</option><option value="n">En números</option></select></label>
+        <label>Margen superior (cm)<input id="pTop" type="number" step="0.1"></label>
+        <label>Laterales (cm)<input id="pSide" type="number" step="0.1"></label>
+        <label>Letra (pt)<input id="pFs" type="number" step="0.5"></label>
+      </div>
+      <div class="actions"><button class="btn pri" id="pGuardar">Guardar cambios</button></div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">Liber · Desarrollado por <b>soft<i>gest</i></b></footer>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" class="dlg">
+    <h3 id="dlgT"></h3>
+    <p id="dlgP"></p>
+    <label id="dlgL">Valor<input id="dlgI"></label>
+    <div class="actions"><button class="btn" value="no">Cancelar</button><button class="btn pri" value="si" id="dlgOk">Aceptar</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js?v=20261222a"></script>
+</body>
+</html>
