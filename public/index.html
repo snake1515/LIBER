@@ -50,6 +50,7 @@
     <a href="#libros" data-v="libros">Libros</a>
     <a href="#clerigos" data-v="clerigos">Clérigos</a>
     <a href="#config" data-v="config">Parroquia</a>
+    <a href="#cuenta" data-v="cuenta">Mi cuenta</a>
   </nav>
 </header>
 
@@ -314,6 +315,30 @@
   </div>
 </section>
 
+<!-- ---------- MI CUENTA ---------- -->
+<section class="view" id="v-cuenta" hidden>
+  <div class="wrap two">
+    <div class="card">
+      <h2>Correo de ingreso</h2>
+      <p class="hint">Correo actual: <b id="aEmail"></b></p>
+      <div class="grid">
+        <label class="full">Nuevo correo<input id="aNuevo" type="email" autocomplete="email"></label>
+      </div>
+      <p class="hint">Le llegará un enlace al correo nuevo. El cambio se aplica cuando lo abra; hasta entonces siga entrando con el correo actual.</p>
+      <div class="actions"><button class="btn pri" id="aCambiar">Cambiar correo</button></div>
+    </div>
+    <div class="card">
+      <h2>Contraseña</h2>
+      <div class="grid">
+        <label class="full">Nueva contraseña<input id="aPass1" type="password" autocomplete="new-password" minlength="8"></label>
+        <label class="full">Repetir contraseña<input id="aPass2" type="password" autocomplete="new-password" minlength="8"></label>
+      </div>
+      <p class="hint">Mínimo 8 caracteres.</p>
+      <div class="actions"><button class="btn pri" id="aGuardarPass">Cambiar contraseña</button></div>
+    </div>
+  </div>
+</section>
+
 <footer class="foot">Liber · Desarrollado por <b>soft<i>gest</i></b></footer>
 </div>
 
@@ -329,6 +354,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261222b"></script>
+<script src="app.js?v=20261222c"></script>
 </body>
 </html>

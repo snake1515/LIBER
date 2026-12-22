@@ -99,7 +99,7 @@ async function iniciar() {
 /* =====================================================================
    NAVEGACIÓN
    ===================================================================== */
-const VISTAS = ['expedir', 'indice', 'historial', 'libros', 'clerigos', 'config'];
+const VISTAS = ['expedir', 'indice', 'historial', 'libros', 'clerigos', 'config', 'cuenta'];
 function ir() {
   const v = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'expedir';
   VISTAS.forEach(x => { $('v-' + x).hidden = x !== v; });
@@ -110,6 +110,7 @@ function ir() {
   if (v === 'libros') pintarLibros();
   if (v === 'clerigos') pintarClerigos();
   if (v === 'config') pintarConfig();
+  if (v === 'cuenta') pintarCuenta();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => { if (!$('app').hidden) ir(); });
@@ -507,6 +508,41 @@ $('pGuardar').addEventListener('click', async () => {
   if (error) return fallo(error);
   S.parroquia = data; pintarParroquia(); aplicarImpresion(data.impresion); render();
   toast('Datos de la parroquia guardados.');
+});
+
+/* =====================================================================
+   MI CUENTA: correo de ingreso y contraseña
+   ===================================================================== */
+async function pintarCuenta() {
+  const { data: { user } } = await sb.auth.getUser();
+  $('aEmail').textContent = user?.email || '';
+  $('aNuevo').value = user?.new_email || '';
+  if (user?.new_email) $('aEmail').textContent += ` (pendiente de confirmar: ${user.new_email})`;
+}
+$('aCambiar').addEventListener('click', async () => {
+  const email = val('aNuevo').toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('Escriba un correo válido.', true);
+  if (email === $('aEmail').textContent.split(' ')[0]) return toast('Ese ya es su correo actual.', true);
+  $('aCambiar').disabled = true;
+  const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: location.origin + location.pathname });
+  $('aCambiar').disabled = false;
+  if (error) {
+    console.error(error);
+    return toast(/registered|exists/i.test(error.message) ? 'Ese correo ya lo usa otro usuario.' : 'No se pudo cambiar el correo. Intente de nuevo.', true);
+  }
+  toast(`Le enviamos un enlace a ${email} para confirmar el cambio.`);
+  pintarCuenta();
+});
+$('aGuardarPass').addEventListener('click', async () => {
+  const p1 = $('aPass1').value, p2 = $('aPass2').value;
+  if (p1.length < 8) return toast('La contraseña debe tener al menos 8 caracteres.', true);
+  if (p1 !== p2) return toast('Las dos contraseñas no coinciden.', true);
+  $('aGuardarPass').disabled = true;
+  const { error } = await sb.auth.updateUser({ password: p1 });
+  $('aGuardarPass').disabled = false;
+  if (error) { console.error(error); return toast('No se pudo cambiar la contraseña. Intente de nuevo.', true); }
+  $('aPass1').value = $('aPass2').value = '';
+  toast('Contraseña actualizada.');
 });
 
 /* ---------- arranque ---------- */
