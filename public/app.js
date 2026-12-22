@@ -391,16 +391,18 @@ function imprimir(prueba) {
 $('btnPrueba').addEventListener('click', () => imprimir(true));
 $('btnImprimir').addEventListener('click', async () => {
   if (!$('firma').value) return toast('Configure en Clérigos quién puede firmar copias.', true);
-  if (!val('papel')) {
+  const papel = val('papel'), fechaExp = $('fExp').value || hoy(), firmante = $('firma').value;
+  if (!papel) {
     const ok = await preguntar('Sin número de papel', 'No escribió el número del papel de seguridad. ¿Imprimir de todos modos?');
     if (!ok) return $('papel').focus();
   }
+  // guardarPartida recarga el formulario, así que los datos de la copia se leen antes
   const reg = await guardarPartida(true);
   if (!reg) return;
   const { error } = await sb.from('expediciones').insert({
     parroquia_id: S.parroquia.id, registro_id: reg.id, tipo: S.tipo,
-    fecha: $('fExp').value || hoy(), firmante_id: $('firma').value,
-    papel_numero: val('papel') || null,
+    fecha: fechaExp, firmante_id: firmante,
+    papel_numero: papel || null,
     texto: { html: $('doc').innerHTML, editado_a_mano: S.manual }
   });
   if (error) return fallo(error, 'No se pudo registrar la expedición; no se imprimió.');
