@@ -93,7 +93,7 @@ create table if not exists public.libros (
 create table if not exists public.registros (
   id uuid primary key default gen_random_uuid(),
   parroquia_id uuid not null references public.parroquias(id) on delete cascade,
-  tipo text not null check (tipo in ('bautismo','confirmacion','primera_comunion','matrimonio','exequias')),
+  tipo text not null check (tipo in ('bautismo','confirmacion','primera_comunion','matrimonio','exequias','catequesis')),
   libro text not null,
   folio text not null,
   numero text not null,
@@ -123,6 +123,7 @@ language plpgsql set search_path = public as $$
 begin
   new.busqueda := public.liber_norm(concat_ws(' ',
     new.nombre, new.referencia, new.datos->>'padre', new.datos->>'madre',
+    new.datos->>'novioPadre', new.datos->>'novioMadre', new.datos->>'noviaPadre', new.datos->>'noviaMadre',
     new.datos->>'padrinos', 'l' || new.libro, 'f' || new.folio));
   if new.anio is null and new.fecha is not null then
     new.anio := extract(year from new.fecha)::int;
@@ -220,6 +221,40 @@ end $$;
 
 drop policy if exists historial_ver on public.registros_historial;
 create policy historial_ver on public.registros_historial for select using (parroquia_id = public.mi_parroquia());
+
+-- ---------------------------------------------------------------------
+-- Solicitudes: quién pide el documento, de quién es y si ya se entregó
+-- ---------------------------------------------------------------------
+create table if not exists public.solicitudes (
+  id uuid primary key default gen_random_uuid(),
+  parroquia_id uuid not null references public.parroquias(id) on delete cascade,
+  fecha date not null default current_date,
+  solicitante jsonb not null,       -- {nombre, documento, relacion, telefono, correo}
+  tipo text not null,               -- bautismo, confirmacion, matrimonio, exequias, catequesis, paz_y_salvo, otro
+  titular text not null,            -- de quién es la partida
+  libro text,
+  folio text,
+  numero text,
+  registro_id uuid references public.registros(id) on delete set null,
+  autorizacion_firmada boolean not null default false,
+  estado text not null default 'pendiente' check (estado in ('pendiente','elaborada','entregada','anulada')),
+  papel_numero text,                -- consecutivo del papel membretado
+  fecha_entrega date,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists solicitudes_fecha_idx on public.solicitudes (parroquia_id, created_at desc);
+alter table public.solicitudes enable row level security;
+grant select, insert, update on public.solicitudes to authenticated;
+drop policy if exists solicitudes_ver on public.solicitudes;
+create policy solicitudes_ver on public.solicitudes for select using (parroquia_id = public.mi_parroquia());
+drop policy if exists solicitudes_crear on public.solicitudes;
+create policy solicitudes_crear on public.solicitudes for insert
+  with check (parroquia_id = public.mi_parroquia() and public.mi_rol() in ('admin','secretaria'));
+drop policy if exists solicitudes_editar on public.solicitudes;
+create policy solicitudes_editar on public.solicitudes for update
+  using (parroquia_id = public.mi_parroquia() and public.mi_rol() in ('admin','secretaria'))
+  with check (parroquia_id = public.mi_parroquia());
 
 -- ---------------------------------------------------------------------
 -- Ping para la tarea de GitHub que mantiene activo el proyecto gratis.

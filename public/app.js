@@ -10,8 +10,13 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const val = id => $(id).value.trim();
 
-const TIPOS = { bautismo: 'Bautismo', confirmacion: 'Confirmación', primera_comunion: 'Primera comunión', matrimonio: 'Matrimonio', exequias: 'Exequias' };
-const S = { perfil: null, parroquia: null, clerigos: [], libros: [], reg: null, manual: false, idxEdit: null, libEdit: null, cleEdit: null };
+const TIPOS = { bautismo: 'Bautismo', confirmacion: 'Confirmación', primera_comunion: 'Primera comunión', matrimonio: 'Matrimonio', exequias: 'Exequias', catequesis: 'Catequesis' };
+// La primera comunión ya no se expide como acta: solo se conserva para abrir registros viejos.
+const TIPOS_LIBRO = ['bautismo', 'confirmacion', 'matrimonio', 'exequias'];
+const DOCS = { bautismo: 'Acta de bautismo', confirmacion: 'Acta de confirmación', matrimonio: 'Acta de matrimonio', catequesis: 'Certificado de catequesis', exequias: 'Certificado de exequias', paz_y_salvo: 'Paz y salvo', otro: 'Otro documento' };
+const nomDoc = t => DOCS[t] || TIPOS[t] || t;
+const ubic = r => !r || !r.libro ? '' : r.tipo === 'catequesis' ? `Certificado Nº ${r.numero} de ${r.folio}` : `L ${r.libro} · F ${r.folio || '—'} · Nº ${r.numero || '—'}`;
+const S = { perfil: null, parroquia: null, clerigos: [], libros: [], reg: null, manual: false, solicitudes: [], sol: null, zReg: null, volver: false, idxEdit: null, libEdit: null, cleEdit: null };
 
 /* ---------- utilidades ---------- */
 let toastT;
@@ -19,11 +24,12 @@ function toast(msg, err) {
   const t = $('toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), err ? 6000 : 3000);
 }
+const faltaBase = e => !!e && ['PGRST204', 'PGRST205', '42703', '42P01', '23514'].includes(e.code);
 function fallo(error, msg) {
   console.error(error);
   if (error && error.code === '23505') return toast('Ya existe una partida o libro con esos mismos datos (libro, folio y número).', true);
   if (error && error.code === '42501') return toast('Su usuario no tiene permiso para esta acción.', true);
-  if (error && (error.code === 'PGRST204' || error.code === '42703')) return toast('Falta actualizar la base de datos: ejecute supabase/actualizacion_autorizacion_datos.sql en Supabase (SQL Editor).', true);
+  if (faltaBase(error)) return toast('Falta actualizar la base de datos: ejecute supabase/actualizacion_solicitudes_catequesis.sql en Supabase (SQL Editor).', true);
   toast(msg || 'No se pudo completar la acción. Revise la conexión e intente de nuevo.', true);
 }
 function hoy() { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
@@ -89,10 +95,10 @@ async function iniciar() {
   S.perfil = perfil; S.parroquia = perfil.parroquias;
   $('hdrUser').textContent = `${perfil.nombre || user.email} · ${perfil.rol}`;
   $('login').hidden = true; $('app').hidden = false;
-  await Promise.all([cargarClerigos(), cargarLibros()]);
+  await Promise.all([cargarClerigos(), cargarLibros(), cargarSolicitudes()]);
   pintarParroquia(); aplicarImpresion(S.parroquia.impresion || {});
   $('fExp').value = hoy();
-  if (S.perfil.rol === 'consulta') document.querySelectorAll('#btnGuardar,#btnImprimir,#iGuardar,#lGuardar,#cGuardar,#pGuardar').forEach(b => b.disabled = true);
+  if (S.perfil.rol === 'consulta') document.querySelectorAll('#btnGuardar,#btnImprimir,#btnSolNueva,#zGuardar,#zImprimir,#iGuardar,#lGuardar,#cGuardar,#pGuardar').forEach(b => b.disabled = true);
   nuevaPartida();
   ir();
 }
@@ -100,12 +106,13 @@ async function iniciar() {
 /* =====================================================================
    NAVEGACIÓN
    ===================================================================== */
-const VISTAS = ['expedir', 'indice', 'historial', 'libros', 'clerigos', 'descargas', 'config', 'cuenta'];
+const VISTAS = ['solicitudes', 'expedir', 'indice', 'historial', 'libros', 'clerigos', 'descargas', 'config', 'cuenta'];
 function ir() {
   const v = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'expedir';
   VISTAS.forEach(x => { $('v-' + x).hidden = x !== v; });
   document.querySelectorAll('.nav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (v === 'expedir') layout();
+  if (v === 'solicitudes') { pintarSolicitudes(); cargarSolicitudes(); }
   if (v === 'indice') buscar();
   if (v === 'historial') cargarHistorial();
   if (v === 'libros') pintarLibros();
@@ -160,16 +167,22 @@ function dlLibros(tipo) {
   const t = tipo || 'bautismo';
   $('dlLibros').innerHTML = S.libros.filter(l => l.tipo === t).map(l => `<option value="${esc(l.numero)}">${l.anio_desde ? esc(l.anio_desde + '–' + (l.anio_hasta || '')) : ''}</option>`).join('');
 }
-const tipoOpts = () => Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-$('qTipo').insertAdjacentHTML('beforeend', tipoOpts());
-$('iTipo').innerHTML = tipoOpts();
-$('lTipo').innerHTML = tipoOpts();
+const tipoOpts = l => l.map(k => `<option value="${k}">${TIPOS[k]}</option>`).join('');
+$('qTipo').insertAdjacentHTML('beforeend', tipoOpts([...TIPOS_LIBRO, 'catequesis']));
+$('iTipo').innerHTML = tipoOpts(TIPOS_LIBRO);
+$('lTipo').innerHTML = tipoOpts(TIPOS_LIBRO);
+// Al editar algo viejo de primera comunión, agrega su opción a la lista
+function ponerTipo(id, t) {
+  if (![...$(id).options].some(o => o.value === t)) $(id).insertAdjacentHTML('beforeend', tipoOpts([t]));
+  $(id).value = t;
+}
 
 /* =====================================================================
    EXPEDIR: una plantilla por tipo de acta
    ===================================================================== */
 // Definición de cada acta: campos del formulario y texto que se imprime.
-// Tipos de campo: texto (por defecto), date, num, sexo, civil. full = ocupa toda la fila.
+// Tipos de campo: texto (por defecto), date, num, sexo, civil o una lista [valor, etiqueta]. full = ocupa toda la fila.
+// sinLibro = no sale de un libro sacramental (sin libro/folio/número, ministro ni notas marginales).
 const ACTAS = {
   bautismo: {
     titulo: 'ACTA DE BAUTISMO', fecha: 'Fecha del bautismo', ministro: 'Ministro que bautizó', persona: 'Bautizado',
@@ -214,8 +227,23 @@ const ACTAS = {
         `<table class="mt">${persona('novio')}${persona('novia', 1)}${fila('<b>TESTIGOS:</b>', k.v('testigos'))}</table>Doy fe: ${k.FE}`;
     }
   },
+  catequesis: {
+    titulo: 'CERTIFICADO DE CATEQUESIS', fecha: 'Terminó la catequesis el', persona: 'Catequizando', certificado: true, sinLibro: true,
+    grupos: [
+      ['Preparación', [['sacramento', 'Se preparó para el sacramento de', [['comunion', 'Primera comunión'], ['confirmacion', 'Confirmación']], 1], ['fIni', 'Inició el (opcional)', 'date'], ['catequista', 'Catequista (opcional)']]],
+      ['Datos del catequizando', [['sexo', 'Sexo', 'sexo'], ['doc', 'Documento (opcional)'], ['padre', 'Padre'], ['madre', 'Madre']]]
+    ],
+    texto: (d, k) => {
+      const f = d.sexo === 'f', fin = $('fBau').value;
+      const padres = [d.padre, d.madre].filter(Boolean).map(k.esc).join(' y de ');
+      const inciso = [d.doc && `${f ? 'identificada' : 'identificado'} con documento ${k.v('doc')}`, padres && `${k.hijo.toLowerCase()} de ${padres}`].filter(Boolean).join(', ');
+      const cuando = d.fIni && fin ? `, entre el ${k.f(d.fIni)} y el ${k.F}` : fin ? `, que finalizó el ${k.F}` : d.fIni ? `, que inició el ${k.f(d.fIni)}` : '';
+      return `La ${k.PAR} certifica que <b>${k.NOM || '__________'}</b>${inciso ? `, ${inciso},` : ''} realizó y culminó satisfactoriamente en esta parroquia la catequesis de preparación para el Sacramento de la ${d.sacramento === 'confirmacion' ? 'Confirmación' : 'Primera Comunión'}${cuando}.${d.catequista ? ` Catequista: ${k.v('catequista')}.` : ''}`;
+    }
+  },
+  // El texto definitivo depende del formato de la curia (pendiente)
   exequias: {
-    titulo: 'ACTA DE EXEQUIAS', fecha: 'Fecha de las exequias', ministro: 'Ministro que ofició', persona: 'Difunto',
+    titulo: 'CERTIFICADO DE EXEQUIAS', certificado: true, fecha: 'Fecha de las exequias', ministro: 'Ministro que ofició', persona: 'Difunto',
     grupos: [
       ['Datos del difunto', [['sexo', 'Sexo', 'sexo'], ['edad', 'Edad (años)', 'num'], ['cc', 'Cédula'], ['civil', 'Estado civil', 'civil'], ['conyuge', 'Cónyuge (opcional)']]],
       ['Familia y fallecimiento', [['padre', 'Padre'], ['madre', 'Madre'], ['causa', 'Murió de'], ['lugar', 'Lugar de fallecimiento'], ['sacramentos', 'Recibió los sacramentos de', 0, 1]]]
@@ -233,16 +261,19 @@ const camposTipo = t => ACTAS[t].grupos.flatMap(g => g[1].map(c => c[0]));
 function pintarCampos() {
   const a = ACTAS[S.tipo];
   document.querySelectorAll('#tipos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === S.tipo));
-  $('fLabel').textContent = a.fecha; $('mLabel').textContent = a.ministro;
+  $('fLabel').textContent = a.fecha; $('mLabel').textContent = a.ministro || '';
+  ['libroCard', 'ministroL', 'doyfeL', 'notasCard', 'dRef', 'dAm', 'dNotes'].forEach(id => { $(id).hidden = !!a.sinLibro; });
+  $('sacT').textContent = a.sinLibro ? 'Catequesis' : 'Sacramento';
   $('nombreCard').hidden = !a.persona; if (a.persona) $('nLabel').textContent = a.persona;
   $('dTit').textContent = a.titulo;
   const ctl = ([id, label, tipo, full]) => {
     const x = 'x_' + id, cls = full ? ' class="full"' : '';
+    if (Array.isArray(tipo)) return `<label${cls}>${label}<select id="${x}">${tipo.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
     if (tipo === 'sexo') return `<label${cls}>${label}<select id="${x}"><option value="m">Masculino</option><option value="f">Femenino</option></select></label>`;
     if (tipo === 'civil') return `<label${cls}>${label}<select id="${x}"><option value=""></option>${CIVIL.map(c => `<option>${c}</option>`).join('')}</select></label>`;
     return `<label${cls}>${label}<input id="${x}"${tipo === 'date' ? ' type="date"' : tipo === 'num' ? ' type="number" min="0"' : ''}></label>`;
   };
-  $('tipoCampos').innerHTML = a.grupos.map(([t, cs], i) => `<div class="card"><h2>${t}</h2><div class="grid">${cs.map(ctl).join('')}</div>${i === a.grupos.length - 1 ? '<p class="hint">Si un dato no aparece en el libro, déjelo vacío: se imprime «No registra».</p>' : ''}</div>`).join('');
+  $('tipoCampos').innerHTML = a.grupos.map(([t, cs], i) => `<div class="card"><h2>${t}</h2><div class="grid">${cs.map(ctl).join('')}</div>${i === a.grupos.length - 1 ? `<p class="hint">${a.sinLibro ? 'Si no tiene un dato, déjelo vacío: no se menciona.' : 'Si un dato no aparece en el libro, déjelo vacío: se imprime «No registra».'}</p>` : ''}</div>`).join('');
   dlLibros(S.tipo);
 }
 $('tipos').addEventListener('click', e => {
@@ -250,24 +281,26 @@ $('tipos').addEventListener('click', e => {
   S.tipo = b.dataset.t; nuevaPartida();
 });
 
-function limpiarSolicitante() {
-  ['sNombre', 'sDoc', 'sTel', 'sMail'].forEach(id => { $(id).value = ''; });
-  $('sRel').selectedIndex = 0; $('autFirmada').checked = false;
-}
 function nuevaPartida() {
-  S.reg = null; reiniciarManual(); pintarCampos(); limpiarSolicitante();
+  S.reg = null; reiniciarManual(); pintarCampos(); vincularSolicitud(null);
   ['libro', 'folio', 'numero', 'nombre', 'fBau', 'notas', 'papel', 'minOtro', 'dfOtro'].forEach(id => { $(id).value = ''; });
   const firstAct = S.clerigos.find(c => c.activo);
   if (firstAct) { $('ministro').value = firstAct.id; $('doyfe').value = firstAct.id; }
   else { $('ministro').value = 'otro'; $('doyfe').value = 'otro'; }
   $('banner').style.display = 'none';
-  $('estadoReg').textContent = 'Partida nueva: se guardará en el libro digital al guardar o imprimir.';
+  $('estadoReg').textContent = ACTAS[S.tipo].sinLibro ? 'Certificado nuevo: recibe su número al guardar o imprimir.' : 'Partida nueva: se guardará en el libro digital al guardar o imprimir.';
   render();
 }
 
+// Entradas viejas del índice: los padres quedaron escritos como «Fulano y Mengana» en la referencia
+function padresDeReferencia(r) {
+  if (r.estado !== 'indice' || !['bautismo', 'confirmacion'].includes(r.tipo) || r.datos?.padre || r.datos?.madre) return {};
+  const m = /^(?:padres:?\s*|hij[oa] de:?\s*)?(.+?)\s+y\s+(?:de\s+)?(.+?)\.?$/i.exec((r.referencia || '').trim());
+  return m ? { padre: m[1], madre: m[2] } : {};
+}
 function cargarPartida(r) {
   S.tipo = r.tipo; S.reg = r; reiniciarManual(); pintarCampos();
-  const d = r.datos || {};
+  const d = { ...padresDeReferencia(r), ...r.datos };
   $('libro').value = r.libro; $('folio').value = r.folio; $('numero').value = r.numero;
   $('nombre').value = r.nombre; $('fBau').value = r.fecha || '';
   camposTipo(r.tipo).forEach(id => { const el = $('x_' + id); if (el) el.value = d[id] ?? (el.tagName === 'SELECT' ? el.options[0].value : ''); });
@@ -284,7 +317,7 @@ function cargarPartida(r) {
       (r.referencia ? ` Referencia: ${r.referencia}.` : '') + (r.dudosos ? ` Por verificar: ${r.dudosos}.` : '');
   } else ban.style.display = 'none';
   $('estadoReg').textContent = r.estado === 'completa'
-    ? `Acta completa · actualizada ${new Date(r.updated_at).toLocaleDateString('es-CO')}`
+    ? `${ACTAS[r.tipo].sinLibro ? ubic(r) : 'Acta completa'} · ${ACTAS[r.tipo].sinLibro ? 'actualizado' : 'actualizada'} ${new Date(r.updated_at).toLocaleDateString('es-CO')}`
     : 'Solo índice: al guardar pasa a acta completa.';
   render();
 }
@@ -314,8 +347,8 @@ function render() {
   const a = ACTAS[S.tipo], d = leerDatos(), modo = $('fmt').value;
   const cl = id => S.clerigos.find(c => c.id === id);
   const mc = cl($('ministro').value), dc = cl($('doyfe').value), fc = cl($('firma').value);
-  $('minOtroL').hidden = $('ministro').value !== 'otro';
-  $('dfOtroL').hidden = $('doyfe').value !== 'otro';
+  $('minOtroL').hidden = a.sinLibro || $('ministro').value !== 'otro';
+  $('dfOtroL').hidden = a.sinLibro || $('doyfe').value !== 'otro';
   const nomPar = S.parroquia?.nombre || '';
   const k = {
     esc, PAR: esc(nomPar.toUpperCase()), PARt: esc(nomPar),
@@ -334,7 +367,7 @@ function render() {
   if (!S.manual) $('dBody').innerHTML = a.texto(d, k);
   const notas = $('notas').value.split('\n').map(s => s.trim()).filter(Boolean);
   $('dNotes').innerHTML = notas.length ? notas.map(esc).join('<br>') : 'SIN ANOTACIÓN MARGINAL EN LA FECHA';
-  $('dExp').textContent = `Es fiel copia del original expedida en ${S.parroquia?.ciudad_expedicion || ''}, el ${fecha($('fExp').value, 'n')}.`;
+  $('dExp').textContent = `${a.certificado ? 'Se expide en' : 'Es fiel copia del original expedida en'} ${S.parroquia?.ciudad_expedicion || ''}, el ${fecha($('fExp').value, 'n')}.`;
   $('dFirma').textContent = fc ? `${fc.abreviatura} ${fc.nombre}` : '';
   $('dCargo').textContent = fc ? fc.cargo : '';
   layout();
@@ -375,6 +408,17 @@ $('vPrev').addEventListener('click', () => setVista('preview'));
 
 async function guardarPartida(silencioso) {
   const r = leerForm();
+  if (ACTAS[S.tipo].sinLibro) {
+    if (!r.nombre) { toast('Escriba el nombre completo.', true); return null; }
+    // No sale de un libro: se numera solo, por año
+    if (S.reg) { r.libro = S.reg.libro; r.folio = S.reg.folio; r.numero = S.reg.numero; }
+    else {
+      r.libro = 'CAT'; r.folio = hoy().slice(0, 4);
+      const { data, error } = await sb.from('registros').select('numero').eq('tipo', S.tipo).eq('folio', r.folio).order('created_at', { ascending: false }).limit(1);
+      if (error) { fallo(error); return null; }
+      r.numero = String((+data[0]?.numero || 0) + 1);
+    }
+  }
   if (!r.libro || !r.folio || !r.numero || !r.nombre) { toast(S.tipo === 'matrimonio' ? 'Libro, folio, número y nombres de los esposos son obligatorios.' : 'Libro, folio, número y nombre son obligatorios.', true); return null; }
   const base = S.reg?.id
     ? sb.from('registros').update(r).eq('id', S.reg.id)
@@ -384,7 +428,7 @@ async function guardarPartida(silencioso) {
   const manual = S.manual, html = $('dBody').innerHTML;
   cargarPartida(data);
   if (manual) { S.manual = true; $('dBody').innerHTML = html; $('manual').style.display = 'flex'; }
-  if (!silencioso) toast('Partida guardada en el libro digital.');
+  if (!silencioso) toast(ACTAS[S.tipo].sinLibro ? 'Certificado guardado.' : 'Partida guardada en el libro digital.');
   return data;
 }
 $('btnGuardar').addEventListener('click', () => guardarPartida());
@@ -397,9 +441,9 @@ function imprimir(prueba) {
 $('btnPrueba').addEventListener('click', () => imprimir(true));
 $('btnImprimir').addEventListener('click', async () => {
   if (!$('firma').value) return toast('Configure en Clérigos quién puede firmar copias.', true);
-  const sol = leerSolicitante();
-  if (!sol.nombre || !sol.documento) { toast('Escriba el nombre y el documento de quien solicita la copia.', true); return $(sol.nombre ? 'sDoc' : 'sNombre').focus(); }
-  if (!$('autFirmada').checked) { toast('Falta la autorización de tratamiento de datos firmada por el solicitante.', true); return $('autFirmada').focus(); }
+  const sol = S.sol;
+  if (!sol) { toast('Elija la solicitud o registre una nueva.', true); return $('solSel').focus(); }
+  if (!$('autFirmada').checked) { toast('Falta la solicitud firmada por quien pide el documento.', true); return $('autFirmada').focus(); }
   const papel = val('papel'), fechaExp = $('fExp').value || hoy(), firmante = $('firma').value;
   if (!papel) {
     const ok = await preguntar('Sin número de papel', 'No escribió el número del papel de seguridad. ¿Imprimir de todos modos?');
@@ -412,11 +456,17 @@ $('btnImprimir').addEventListener('click', async () => {
     parroquia_id: S.parroquia.id, registro_id: reg.id, tipo: S.tipo,
     fecha: fechaExp, firmante_id: firmante,
     papel_numero: papel || null,
-    solicitante: sol, autorizacion_firmada: true,
+    solicitante: sol.solicitante, autorizacion_firmada: true,
     texto: { html: $('doc').innerHTML, editado_a_mano: S.manual }
   });
   if (error) return fallo(error, 'No se pudo registrar la expedición; no se imprimió.');
   toast('Expedición registrada.');
+  if (sol.id) {
+    const cambio = { estado: 'elaborada', registro_id: reg.id, papel_numero: papel || null, autorizacion_firmada: true };
+    const { error: e2 } = await sb.from('solicitudes').update(cambio).eq('id', sol.id);
+    if (e2) fallo(e2, 'El documento quedó registrado, pero no se pudo actualizar la solicitud.');
+    else { Object.assign(sol, cambio); pintarSelSolicitud(); }
+  }
   imprimir(false);
   $('papel').value = '';
 });
@@ -438,38 +488,47 @@ async function buscar() {
   S.resultados = data;
   $('qInfo').textContent = data.length === 100 ? 'Mostrando las 100 más recientes; afine la búsqueda.' : `${data.length} partida(s).`;
   $('tRes').tBodies[0].innerHTML = data.map((r, i) => `<tr>
-      <td><b>${esc(r.nombre)}</b>${r.referencia ? `<div class="muted">${esc(r.referencia)}</div>` : ''}${r.dudosos ? `<div class="muted">Por verificar: ${esc(r.dudosos)}</div>` : ''}</td>
+      <td><b>${esc(r.nombre)}</b>${r.referencia ? `<div class="muted">${esc(r.referencia)}</div>` : ''}${textoPadres(r) ? `<div class="muted">Padres: ${esc(textoPadres(r))}</div>` : ''}${r.dudosos ? `<div class="muted">Por verificar: ${esc(r.dudosos)}</div>` : ''}</td>
       <td>${esc(TIPOS[r.tipo])}</td>
-      <td>L ${esc(r.libro)} · F ${esc(r.folio)} · Nº ${esc(r.numero)}${r.numero_alt ? ` <span class="muted">(${esc(r.numero_alt)})</span>` : ''}</td>
+      <td>${esc(ubic(r))}${r.numero_alt ? ` <span class="muted">(${esc(r.numero_alt)})</span>` : ''}</td>
       <td>${esc(r.fecha ? r.fecha.slice(0, 4) : (r.fecha_aprox || r.anio || ''))}</td>
-      <td><span class="tag ${r.estado === 'completa' ? 'ok' : 'idx'}">${r.estado === 'completa' ? 'Acta completa' : 'Solo índice'}</span></td>
+      <td><span class="tag ${r.estado === 'completa' ? 'ok' : 'idx'}">${r.tipo === 'catequesis' ? 'Certificado' : r.estado === 'completa' ? 'Acta completa' : 'Solo índice'}</span></td>
       <td class="act"><button class="btn sm pri" data-exp="${i}">${r.estado === 'completa' ? 'Expedir' : 'Completar acta'}</button>
-        <button class="btn sm" data-ed="${i}">Editar índice</button></td></tr>`).join('')
+        ${r.tipo === 'catequesis' ? '' : `<button class="btn sm" data-ed="${i}">Editar índice</button>`}</td></tr>`).join('')
     || '<tr><td colspan="6" class="muted">No hay partidas que coincidan.</td></tr>';
 }
 ['q', 'qTipo', 'qEstado'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(buscarT); buscarT = setTimeout(buscar, 250); }));
 $('tRes').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const r = S.resultados[b.dataset.exp ?? b.dataset.ed];
-  if (b.dataset.exp !== undefined) { limpiarSolicitante(); cargarPartida(r); location.hash = 'expedir'; }
+  if (b.dataset.exp !== undefined) { vincularSolicitud(null); cargarPartida(r); location.hash = 'expedir'; }
   else editarIndice(r);
 });
 
+// Los padres se digitan en el índice y pasan solos al acta (mismos campos de «datos»)
+const PADRES = { matrimonio: [['novioPadre', 'Padre del esposo'], ['novioMadre', 'Madre del esposo'], ['noviaPadre', 'Padre de la esposa'], ['noviaMadre', 'Madre de la esposa']] };
+const camposPadres = t => PADRES[t] || [['padre', 'Padre'], ['madre', 'Madre']];
+const textoPadres = r => camposPadres(r.tipo).map(([c]) => r.datos?.[c]).filter(Boolean).join(' · ');
+function pintarPadres(d) {
+  $('iPadres').innerHTML = camposPadres($('iTipo').value).map(([c, t]) => `<label>${t}<input id="i_${c}" value="${esc(d?.[c])}"></label>`).join('');
+}
+pintarPadres();
 function limpiarIndice(mantener) {
+  pintarPadres();
   const keep = mantener ? ['iTipo', 'iLibro', 'iFolio'] : ['iTipo'];
   ['iLibro', 'iFolio', 'iNum', 'iAlt', 'iNombre', 'iFecha', 'iAprox', 'iRef', 'iDud'].forEach(id => { if (!keep.includes(id)) $(id).value = ''; });
   S.idxEdit = null; $('idxTitulo').textContent = 'Agregar al índice'; $('iCancelar').hidden = true; $('iGuardar').textContent = 'Guardar y siguiente';
 }
 function editarIndice(r) {
   S.idxEdit = r;
-  $('iTipo').value = r.tipo; $('iLibro').value = r.libro; $('iFolio').value = r.folio; $('iNum').value = r.numero;
+  ponerTipo('iTipo', r.tipo); pintarPadres(r.datos); $('iLibro').value = r.libro; $('iFolio').value = r.folio; $('iNum').value = r.numero;
   $('iAlt').value = r.numero_alt || ''; $('iNombre').value = r.nombre; $('iFecha').value = r.fecha || '';
   $('iAprox').value = r.fecha_aprox || ''; $('iRef').value = r.referencia || ''; $('iDud').value = r.dudosos || '';
   $('idxTitulo').textContent = 'Editar entrada del índice'; $('iCancelar').hidden = false; $('iGuardar').textContent = 'Guardar cambios';
   $('idxCard').scrollIntoView({ behavior: 'smooth' });
 }
 $('iCancelar').addEventListener('click', () => limpiarIndice(false));
-$('iTipo').addEventListener('change', () => dlLibros($('iTipo').value));
+$('iTipo').addEventListener('change', () => { dlLibros($('iTipo').value); pintarPadres(S.idxEdit?.datos); });
 $('iGuardar').addEventListener('click', async () => {
   const aprox = val('iAprox');
   const r = {
@@ -478,6 +537,8 @@ $('iGuardar').addEventListener('click', async () => {
     fecha_aprox: aprox || null, anio: $('iFecha').value ? null : (+(/\b(1[5-9]\d\d|20\d\d)\b/.exec(aprox) || [])[1] || null),
     referencia: val('iRef') || null, dudosos: val('iDud') || null
   };
+  r.datos = { ...S.idxEdit?.datos };
+  camposPadres(r.tipo).forEach(([c]) => { if (val('i_' + c)) r.datos[c] = val('i_' + c); else delete r.datos[c]; });
   if (!r.libro || !r.folio || !r.numero || !r.nombre) return toast('Libro, folio, número y nombre son obligatorios.', true);
   const q = S.idxEdit
     ? sb.from('registros').update(r).eq('id', S.idxEdit.id)
@@ -507,8 +568,8 @@ async function cargarHistorial() {
   $('hInfo').textContent = `Últimas ${data.length}`;
   $('tHist').tBodies[0].innerHTML = data.map((x, i) => `<tr>
     <td>${esc(new Date(x.created_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }))}</td>
-    <td><b>${esc(x.registros?.nombre)}</b><div class="muted">${esc(TIPOS[x.tipo] || x.tipo)}</div></td>
-    <td>L ${esc(x.registros?.libro)} · F ${esc(x.registros?.folio)} · Nº ${esc(x.registros?.numero)}</td>
+    <td><b>${esc(x.registros?.nombre)}</b><div class="muted">${esc(nomDoc(x.tipo))}</div></td>
+    <td>${esc(ubic(x.registros))}</td>
     <td>${x.solicitante?.nombre ? `${esc(x.solicitante.nombre)}<div class="muted">${esc(x.solicitante.relacion || '')}${x.autorizacion_firmada ? ' · autorización firmada' : ''}</div>` : '<span class="muted">—</span>'}</td>
     <td>${esc(x.clerigos ? x.clerigos.abreviatura + ' ' + x.clerigos.nombre : '')}</td>
     <td>${esc(x.papel_numero || '—')}</td>
@@ -518,7 +579,7 @@ async function cargarHistorial() {
 }
 $('tHist').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.re !== undefined) { limpiarSolicitante(); cargarPartida(S.hist[b.dataset.re].registros); location.hash = 'expedir'; return; }
+  if (b.dataset.re !== undefined) { vincularSolicitud(null); cargarPartida(S.hist[b.dataset.re].registros); location.hash = 'expedir'; return; }
   const x = S.hist[b.dataset.an];
   const motivo = await preguntar('Anular copia', `Papel Nº ${x.papel_numero || 'sin número'} · ${x.registros?.nombre}`, 'Motivo (ej.: hoja dañada al imprimir)');
   if (!motivo) return;
@@ -542,7 +603,7 @@ function limpiarLibro() { ['lNum', 'lDesde', 'lHasta', 'lEstado', 'lUbic', 'lNot
 $('tLib').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const l = S.libros[b.dataset.i]; S.libEdit = l;
-  $('lTipo').value = l.tipo; $('lNum').value = l.numero; $('lDesde').value = l.anio_desde || ''; $('lHasta').value = l.anio_hasta || '';
+  ponerTipo('lTipo', l.tipo); $('lNum').value = l.numero; $('lDesde').value = l.anio_desde || ''; $('lHasta').value = l.anio_hasta || '';
   $('lEstado').value = l.estado || ''; $('lUbic').value = l.ubicacion || ''; $('lNotas').value = l.notas || '';
   $('lTitulo').textContent = 'Editar libro'; $('lCancelar').hidden = false;
 });
@@ -620,9 +681,6 @@ $('pGuardar').addEventListener('click', async () => {
    Se imprimen en hoja carta normal, no en el papel de seguridad.
    ===================================================================== */
 const RAYA = '________________';
-function leerSolicitante() {
-  return { nombre: val('sNombre'), documento: val('sDoc'), relacion: $('sRel').value, telefono: val('sTel') || null, correo: val('sMail') || null };
-}
 function encabezadoCarta() {
   const p = S.parroquia || {};
   const linea = [p.nit && 'NIT ' + p.nit, p.direccion, p.ciudad_expedicion, p.telefono && 'Tel. ' + p.telefono, p.correo].filter(Boolean).map(esc).join(' · ');
@@ -652,20 +710,21 @@ function autorizacionHTML(d) {
   const c = x => x ? esc(x) : '';
   const fila = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
   const rel = d ? c(d.sol.relacion) : 'Titular · Padre/madre · Representante legal · Autorizado por escrito · Heredero · Autoridad';
-  const ubic = d && (d.libro || d.folio || d.numero) ? `Libro ${c(d.libro)} · Folio ${c(d.folio)} · Nº ${c(d.numero)}` : '';
+  const lugar = d && d.tipo !== DOCS.catequesis && (d.libro || d.folio || d.numero) ? `Libro ${c(d.libro)} · Folio ${c(d.folio)} · Nº ${c(d.numero)}` : '';
   return `${encabezadoCarta()}
 <h1>Solicitud de documento y autorización de tratamiento de datos</h1>
-<p>Fecha: ${d ? fecha(hoy(), 'n') : '_____ / _____ / ________'}</p>
+<p>Fecha de solicitud: ${d ? fecha(d.dia, 'n') : '_____ / _____ / ________'}</p>
 <h3>Datos del solicitante</h3>
 <table>${fila('Nombres y apellidos', d ? c(d.sol.nombre) : '')}${fila('Tipo y número de documento', d ? c(d.sol.documento) : '')}${fila('Teléfono', d ? c(d.sol.telefono) : '')}${fila('Correo electrónico', d ? c(d.sol.correo) : '')}${fila('Relación con el titular de la partida', rel)}</table>
 <h3>Documento solicitado</h3>
-<table>${fila('Tipo de documento', d ? c(d.tipo) : 'Bautismo · Confirmación · Primera comunión · Matrimonio · Exequias · Paz y salvo · Otro')}${fila('Titular de la partida', d ? c(d.nombre) : '')}${fila('Fecha del sacramento', d ? c(d.fecha) : '')}${fila('Libro / folio / número', ubic)}</table>
+<table>${fila('Tipo de documento', d ? c(d.tipo) : 'Acta de: Bautismo · Confirmación · Matrimonio<br>Certificado de: Catequesis · Exequias<br>Paz y salvo · Otro')}${fila('Titular de la partida', d ? c(d.nombre) : '')}${fila('Libro / folio / número', lugar)}</table>
 <h3>Autorización</h3>
 <p class="txt">Declaro que conozco la Política de tratamiento de datos personales de la ${c(p.nombre) || 'Parroquia'} y autorizo de manera previa, expresa e informada el tratamiento de mis datos y de los datos de la partida solicitada para buscar, expedir y entregar el documento y llevar registro de esta solicitud, conforme a la Ley 1581 de 2012.</p>
 <p class="txt">Entiendo que los registros sacramentales revelan convicciones religiosas y son datos sensibles, y que no estoy obligado(a) a suministrar datos sensibles adicionales a los necesarios para el trámite. Cuando la partida es de un menor, actúo como su representante legal. Cuando no soy el titular, declaro que tengo legitimidad o autorización escrita para solicitarla.</p>
 <p class="txt">Conozco mis derechos a conocer, actualizar y rectificar mis datos y a presentar consultas o reclamos en el despacho parroquial${p.correo ? ' o al correo ' + c(p.correo) : ''}.</p>
 <div class="firmas"><div><div class="linea">Firma del solicitante</div><p style="margin-top:14pt">Nombre: ${d ? c(d.sol.nombre) : '_______________________________'} &nbsp; Documento: ${d ? c(d.sol.documento) : '________________'}</p></div><div class="huella">Huella (opcional)</div></div>
-<div class="ofi">Espacio para la Parroquia · Recibido por: ____________________________ · Fecha: ______________</div>`;
+<div class="ofi"><b>Espacio para la Parroquia</b>
+<table><tr><td>Fecha de entrega</td><td>${d && d.entrega ? fecha(d.entrega, 'n') : ''}</td></tr><tr><td>Nº consecutivo del papel membretado</td><td>${d ? c(d.papel) : ''}</td></tr><tr><td>Entregado por</td><td></td></tr></table></div>`;
 }
 function imprimirCarta(html) {
   $('impDoc').innerHTML = html;
@@ -679,10 +738,8 @@ function imprimirCarta(html) {
   }, 50);
 }
 $('btnAut').addEventListener('click', () => {
-  const sol = leerSolicitante();
-  if (!sol.nombre || !sol.documento) { toast('Escriba el nombre y el documento de quien solicita.', true); return $(sol.nombre ? 'sDoc' : 'sNombre').focus(); }
-  const f = leerForm();
-  imprimirCarta(autorizacionHTML({ sol, tipo: TIPOS[S.tipo], nombre: f.nombre, libro: f.libro, folio: f.folio, numero: f.numero, fecha: f.fecha ? fecha(f.fecha, 'n') : '' }));
+  if (!S.sol) { toast('Elija la solicitud o registre una nueva.', true); return $('solSel').focus(); }
+  imprimirSolicitud(S.sol);
 });
 function pintarDescargas() {
   $('descPolitica').innerHTML = politicaHTML();
@@ -691,6 +748,166 @@ function pintarDescargas() {
 }
 $('dlPolitica').addEventListener('click', () => imprimirCarta(encabezadoCarta() + politicaHTML(true)));
 $('dlFormato').addEventListener('click', () => imprimirCarta(autorizacionHTML(null)));
+
+/* =====================================================================
+   SOLICITUDES: quién pide el documento, de quién es y si ya se entregó
+   ===================================================================== */
+const abierta = x => x.estado === 'pendiente' || x.estado === 'elaborada';
+const EST_SOL = { pendiente: ['Pendiente', 'idx'], elaborada: ['Lista para entregar', 'ok'], entregada: ['Entregada', 'ok'], anulada: ['Anulada', 'bad'] };
+$('zTipo').innerHTML = Object.entries(DOCS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+
+async function cargarSolicitudes() {
+  const { data, error } = await sb.from('solicitudes').select('*').order('created_at', { ascending: false }).limit(300);
+  if (error) { if (S.perfil.rol !== 'consulta') fallo(error, 'No se pudieron cargar las solicitudes.'); }
+  else {
+    S.solicitudes = data;
+    if (S.sol?.id) S.sol = data.find(x => x.id === S.sol.id) || S.sol;
+  }
+  pintarSolicitudes(); pintarSelSolicitud();
+}
+function pintarSolicitudes() {
+  const q = norm(val('zq'));
+  const l = S.solicitudes.filter(x => (!$('zEstado').value || abierta(x)) && (!q || norm(x.titular + ' ' + x.solicitante.nombre + ' ' + x.solicitante.documento).includes(q)));
+  $('zCuenta').textContent = `${l.length}`;
+  const ro = S.perfil?.rol === 'consulta';
+  $('tSol').tBodies[0].innerHTML = l.map(x => {
+    const b = (a, t, pri) => `<button class="btn sm${pri ? ' pri' : ''}" data-a="${a}" data-id="${esc(x.id)}">${t}</button>`;
+    return `<tr><td>${esc(fecha(x.fecha, 'n'))}</td>
+    <td><b>${esc(x.titular)}</b><div class="muted">${esc(nomDoc(x.tipo))}${x.libro && x.tipo !== 'catequesis' ? ' · ' + esc(ubic(x)) : ''}</div></td>
+    <td>${esc(x.solicitante.nombre)}<div class="muted">${esc(x.solicitante.relacion)}${x.solicitante.telefono ? ' · ' + esc(x.solicitante.telefono) : ''}</div></td>
+    <td><span class="tag ${EST_SOL[x.estado][1]}">${EST_SOL[x.estado][0]}</span>${x.papel_numero ? `<div class="muted">Papel Nº ${esc(x.papel_numero)}</div>` : ''}${x.fecha_entrega ? `<div class="muted">${esc(fecha(x.fecha_entrega, 'n'))}</div>` : ''}</td>
+    <td class="act">${!ro && abierta(x) && ACTAS[x.tipo] ? b('elaborar', x.estado === 'pendiente' ? 'Elaborar' : 'Abrir', x.estado === 'pendiente') : ''}${!ro && (x.estado === 'elaborada' || (x.estado === 'pendiente' && !ACTAS[x.tipo])) ? b('entregar', 'Entregada', 1) : ''}${b('imprimir', 'Imprimir')}${!ro && x.estado === 'pendiente' ? b('anular', 'Anular') : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">No hay solicitudes para mostrar.</td></tr>';
+}
+$('zq').addEventListener('input', pintarSolicitudes);
+$('zEstado').addEventListener('change', pintarSolicitudes);
+$('tSol').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const x = S.solicitudes.find(y => y.id === b.dataset.id), a = b.dataset.a;
+  if (a === 'imprimir') return imprimirSolicitud(x);
+  if (a === 'elaborar') return elaborar(x);
+  let cambio;
+  if (a === 'entregar') {
+    if (!await preguntar('Marcar como entregada', `${nomDoc(x.tipo)} de ${x.titular}, entregada hoy a ${x.solicitante.nombre}.`)) return;
+    cambio = { estado: 'entregada', fecha_entrega: hoy() };
+  } else {
+    if (!await preguntar('Anular solicitud', `${nomDoc(x.tipo)} de ${x.titular}, pedida por ${x.solicitante.nombre}.`)) return;
+    cambio = { estado: 'anulada' };
+  }
+  const { error } = await sb.from('solicitudes').update(cambio).eq('id', x.id);
+  if (error) return fallo(error);
+  if (S.sol?.id === x.id) vincularSolicitud(null);
+  toast(a === 'entregar' ? 'Solicitud entregada.' : 'Solicitud anulada.'); cargarSolicitudes();
+});
+
+/* ---------- formulario ---------- */
+function leerSolicitante() {
+  return { nombre: val('sNombre'), documento: val('sDoc'), relacion: $('sRel').value, telefono: val('sTel') || null, correo: val('sMail') || null };
+}
+function infoSolicitud() {
+  const cat = $('zTipo').value === 'catequesis', conLibro = TIPOS_LIBRO.includes($('zTipo').value);
+  $('zUbic').hidden = !conLibro;
+  $('zInfo').textContent = S.zReg ? `Partida encontrada: ${ubic(S.zReg)}. Al elaborar se abre con sus datos.`
+    : conLibro ? 'Si no aparece en el índice, siga: puede dejar libro, folio y número vacíos.' : cat ? 'El certificado se elabora después en Expedir.' : '';
+}
+function limpiarSolicitud() {
+  ['zTit', 'zLibro', 'zFolio', 'zNum', 'sNombre', 'sDoc', 'sTel', 'sMail'].forEach(id => { $(id).value = ''; });
+  $('sRel').selectedIndex = 0; $('zSug').hidden = true; S.zReg = null; S.volver = false; infoSolicitud();
+}
+$('zLimpiar').addEventListener('click', limpiarSolicitud);
+function soltarPartida() { if (S.zReg) { S.zReg = null; ['zLibro', 'zFolio', 'zNum'].forEach(id => { $(id).value = ''; }); } infoSolicitud(); }
+$('zTipo').addEventListener('change', () => { soltarPartida(); sugerir(); });
+// Si corrigen a mano la ubicación, ya no es la partida elegida
+['zLibro', 'zFolio', 'zNum'].forEach(id => $(id).addEventListener('input', () => { S.zReg = null; infoSolicitud(); }));
+let sugT, sugN = 0;
+$('zTit').addEventListener('input', () => { soltarPartida(); clearTimeout(sugT); sugT = setTimeout(sugerir, 250); });
+async function sugerir() {
+  const n = ++sugN, t = $('zTipo').value, q = norm(val('zTit')).replace(/[%_,()]/g, ' ').trim();
+  if (q.length < 3 || !ACTAS[t]) { $('zSug').hidden = true; return; }
+  let c = sb.from('registros').select('*').eq('tipo', t).limit(6);
+  q.split(/\s+/).forEach(p => { c = c.ilike('busqueda', `%${p}%`); });
+  const { data, error } = await c;
+  if (error || n !== sugN) return;
+  S.sug = data; $('zSug').hidden = !data.length;
+  $('zSug').innerHTML = data.map((r, i) => `<button type="button" data-i="${i}"><b>${esc(r.nombre)}</b><span>${esc([ubic(r), r.fecha ? r.fecha.slice(0, 4) : r.fecha_aprox, textoPadres(r) || r.referencia].filter(Boolean).join(' · '))}</span></button>`).join('');
+}
+$('zSug').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  elegirPartida(S.sug[b.dataset.i]); $('sNombre').focus();
+});
+function elegirPartida(r) {
+  S.zReg = r; $('zTit').value = r.nombre; $('zLibro').value = r.libro; $('zFolio').value = r.folio; $('zNum').value = r.numero;
+  $('zSug').hidden = true; infoSolicitud();
+}
+async function guardarSolicitud(conImpresion) {
+  const sol = leerSolicitante(), tipo = $('zTipo').value, conLibro = TIPOS_LIBRO.includes(tipo);
+  const falta = [['zTit', 'Escriba de quién es la partida.'], ['sNombre', 'Escriba el nombre de quien solicita.'], ['sDoc', 'Escriba el documento de quien solicita.']].find(([id]) => !val(id));
+  if (falta) { toast(falta[1], true); return $(falta[0]).focus(); }
+  const x = {
+    fecha: hoy(), solicitante: sol, tipo, titular: val('zTit'), registro_id: S.zReg?.id || null,
+    libro: conLibro ? val('zLibro') || null : null, folio: conLibro ? val('zFolio') || null : null, numero: conLibro ? val('zNum') || null : null
+  };
+  const btn = [$('zGuardar'), $('zImprimir')]; btn.forEach(b => { b.disabled = true; });
+  const { data, error } = await sb.from('solicitudes').insert({ ...x, parroquia_id: S.parroquia.id }).select().single();
+  btn.forEach(b => { b.disabled = false; });
+  // Sin la actualización de la base, la solicitud sirve para esta copia aunque no quede en la lista
+  if (error && !faltaBase(error)) return fallo(error);
+  const nueva = data || { ...x, id: null, estado: 'pendiente' }, volver = S.volver;
+  if (data) { S.solicitudes.unshift(data); toast('Solicitud guardada.'); } else fallo(error);
+  limpiarSolicitud(); pintarSolicitudes();
+  if (volver) { vincularSolicitud(nueva); location.hash = 'expedir'; }
+  else if (!data) elaborar(nueva);
+  if (conImpresion) imprimirSolicitud(nueva);
+}
+$('zGuardar').addEventListener('click', () => guardarSolicitud(false));
+$('zImprimir').addEventListener('click', () => guardarSolicitud(true));
+function imprimirSolicitud(x) {
+  imprimirCarta(autorizacionHTML({ sol: x.solicitante, tipo: nomDoc(x.tipo), nombre: x.titular, libro: x.libro, folio: x.folio, numero: x.numero, dia: x.fecha, entrega: x.fecha_entrega, papel: x.papel_numero }));
+}
+
+/* ---------- unión con Expedir ---------- */
+function vincularSolicitud(x) { S.sol = x; $('autFirmada').checked = !!x?.autorizacion_firmada; pintarSelSolicitud(); }
+function pintarSelSolicitud() {
+  const l = S.solicitudes.filter(x => x.tipo === S.tipo && abierta(x));
+  if (S.sol && !l.some(x => x.id === S.sol.id)) l.unshift(S.sol);
+  $('solSel').innerHTML = `<option value="">${l.length ? 'Elija la solicitud' : 'No hay solicitudes pendientes de este documento'}</option>` +
+    l.map(x => `<option value="${esc(x.id || 'temporal')}">${esc(x.solicitante.nombre)} · pide la de ${esc(x.titular)}</option>`).join('');
+  $('solSel').value = S.sol ? S.sol.id || 'temporal' : '';
+  const s = S.sol?.solicitante;
+  $('solInfo').textContent = s ? [s.documento, s.relacion, s.telefono].filter(Boolean).join(' · ') : '';
+}
+$('solSel').addEventListener('change', () => {
+  const v = $('solSel').value;
+  if (v !== 'temporal') vincularSolicitud(S.solicitudes.find(x => x.id === v) || null);
+});
+$('btnSolNueva').addEventListener('click', () => {
+  const f = leerForm(); limpiarSolicitud();
+  $('zTipo').value = DOCS[S.tipo] ? S.tipo : 'otro'; $('zTit').value = f.nombre;
+  $('zLibro').value = f.libro; $('zFolio').value = f.folio; $('zNum').value = f.numero;
+  S.zReg = S.reg; S.volver = true; infoSolicitud();
+  location.hash = 'solicitudes'; setTimeout(() => $('sNombre').focus(), 60);
+});
+async function elaborar(x) {
+  let r = null;
+  const base = () => sb.from('registros').select('*');
+  const q = x.registro_id ? base().eq('id', x.registro_id)
+    : x.libro && x.folio && x.numero ? base().eq('tipo', x.tipo).eq('libro', x.libro).eq('folio', x.folio).eq('numero', x.numero) : null;
+  if (q) {
+    const { data, error } = await q.maybeSingle();
+    if (error) return fallo(error, 'No se pudo abrir la partida.');
+    r = data;
+  }
+  if (r) cargarPartida(r);
+  else {
+    S.tipo = x.tipo; nuevaPartida();
+    if (!ACTAS[x.tipo].sinLibro) { $('libro').value = x.libro || ''; $('folio').value = x.folio || ''; $('numero').value = x.numero || ''; }
+    if (x.tipo === 'matrimonio') { const [a, b] = x.titular.split(' y '); $('x_novio').value = a || ''; $('x_novia').value = b || ''; }
+    else $('nombre').value = x.titular;
+    render();
+  }
+  vincularSolicitud(x); location.hash = 'expedir';
+}
+infoSolicitud();
 
 /* =====================================================================
    MI CUENTA: correo de ingreso y contraseña

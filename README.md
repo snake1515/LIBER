@@ -10,7 +10,8 @@ cada 3 días para que el plan gratuito no pause el proyecto.
 
 ## Qué hace
 
-- **Expedir actas de bautismo, confirmación, primera comunión, matrimonio y exequias:** formulario + vista previa en vivo sobre hoja oficio
+- **Expedir actas de bautismo, confirmación y matrimonio, y certificados de catequesis
+  (primera comunión o confirmación) y de exequias:** formulario + vista previa en vivo sobre hoja oficio
   (21,6 × 33 o 21,6 × 35,6 cm), con las zonas preimpresas del papel marcadas, fechas en
   letras o números, notas marginales y edición manual del texto de una copia.
 - **Imprimir y registrar:** guarda la partida, registra la copia (fecha, quién firmó,
@@ -18,7 +19,8 @@ cada 3 días para que el plan gratuito no pause el proyecto.
 - **Imprimir prueba:** imprime con las zonas preimpresas dibujadas, para calibrar los
   márgenes en hoja blanca.
 - **Índice:** partidas antiguas con datos mínimos (libro, folio, número, número al
-  margen, nombre, fecha exacta o aproximada, padres o cónyuge, datos por verificar).
+  margen, nombre, fecha exacta o aproximada, padres, cónyuge, datos por verificar). Los padres
+  pasan solos al acta.
   Búsqueda sin tildes y con y = i (Echeverry encuentra Echeverri). «Completar acta» lleva la
   partida al formulario.
 - **Expedidos:** historial de copias, con opción de anular (hoja dañada, etc.).
@@ -26,10 +28,10 @@ cada 3 días para que el plan gratuito no pause el proyecto.
 - **Clérigos:** párroco, vicarios, diáconos… con tratamiento, abreviatura, cargo y quién
   puede firmar copias.
 - **Parroquia:** datos del encabezado e impresión por defecto.
-- **Protección de datos (Ley 1581 de 2012):** en Expedir acta se registra quién solicita la
-  copia; «Imprimir autorización» saca en hoja carta el formato de autorización ya lleno para
-  que lo firme, y el acta no se imprime hasta marcar «El solicitante firmó la autorización».
-  El solicitante queda en el historial de expedidos.
+- **Solicitudes:** se registra quién pide el documento y de quién es (buscándolo en el índice),
+  y se imprime en hoja carta la solicitud con la autorización de datos (Ley 1581 de 2012) ya
+  llena. A mano quedan la firma, la fecha de entrega y el Nº del papel membretado. «Elaborar»
+  abre la partida; sin solicitud firmada no se imprime. Estados: pendiente, lista, entregada.
 - **Descargas:** política de tratamiento de datos (con los datos de la parroquia) y formato
   de autorización en blanco, para imprimir o guardar como PDF.
 - **Seguridad:** cada usuario solo ve su parroquia. Roles: `admin`, `secretaria`
@@ -50,10 +52,9 @@ automáticas, fotos de folios e importación desde Excel.
    parroquia y el correo del usuario, y dale **Run**.
 5. **Project Settings → API**: copia la *Project URL* y la *anon public key*.
 
-> **¿Ya tenías Liber instalado antes de diciembre de 2026?** Corre también
-> `supabase/actualizacion_autorizacion_datos.sql` en el SQL Editor (agrega el solicitante y la
-> autorización de datos). Luego, en **Parroquia**, llena NIT, dirección, correo, teléfono y
-> «Política de datos vigente desde».
+> **¿Ya tenías Liber instalado?** Corre `supabase/actualizacion_solicitudes_catequesis.sql` en el
+> SQL Editor (incluye las actualizaciones anteriores). Luego, en **Parroquia**, llena NIT,
+> dirección, correo, teléfono y «Política de datos vigente desde».
 
 ### 2. Configurar el sitio
 En GitHub, abre `public/config.js`, pulsa el lápiz (editar) y pega la URL y la anon key.

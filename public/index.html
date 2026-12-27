@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261222c">
+<link rel="stylesheet" href="styles.css?v=20261227a">
 <style id="pagesize">@page{size:21.6cm 33cm;margin:0}</style>
 </head>
 <body>
@@ -44,7 +44,8 @@
     <div class="who"><span id="hdrUser"></span><button class="link" id="salir">Salir</button></div>
   </div>
   <nav class="nav" aria-label="Secciones">
-    <a href="#expedir" data-v="expedir">Expedir acta</a>
+    <a href="#solicitudes" data-v="solicitudes">Solicitudes</a>
+    <a href="#expedir" data-v="expedir">Expedir</a>
     <a href="#indice" data-v="indice">Índice</a>
     <a href="#historial" data-v="historial">Expedidos</a>
     <a href="#libros" data-v="libros">Libros</a>
@@ -64,11 +65,13 @@
   <div class="exp" id="exp" data-view="form">
     <div class="form" id="fm">
       <div class="card">
-        <div class="types" role="group" aria-label="Tipo de acta" id="tipos">
+        <div class="types" role="group" aria-label="Tipo de documento" id="tipos">
+          <span class="tg">Actas</span>
           <button data-t="bautismo" aria-pressed="true">Bautismo</button>
           <button data-t="confirmacion" aria-pressed="false">Confirmación</button>
-          <button data-t="primera_comunion" aria-pressed="false">Primera comunión</button>
           <button data-t="matrimonio" aria-pressed="false">Matrimonio</button>
+          <span class="tg">Certificados</span>
+          <button data-t="catequesis" aria-pressed="false">Catequesis</button>
           <button data-t="exequias" aria-pressed="false">Exequias</button>
         </div>
         <div class="estado" id="estadoReg"></div>
@@ -79,7 +82,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="libroCard">
         <h2>Registro en el libro</h2>
         <div class="grid g3">
           <label>Libro<input id="libro" list="dlLibros" required></label>
@@ -90,12 +93,12 @@
       </div>
 
       <div class="card">
-        <h2>Sacramento</h2>
+        <h2 id="sacT">Sacramento</h2>
         <div class="grid">
           <label><span id="fLabel">Fecha del bautismo</span><input id="fBau" type="date"></label>
-          <label><span id="mLabel">Ministro que bautizó</span><select id="ministro"></select></label>
+          <label id="ministroL"><span id="mLabel">Ministro que bautizó</span><select id="ministro"></select></label>
           <label class="full" id="minOtroL" hidden>Nombre del ministro, como va en el texto<input id="minOtro" placeholder="Ej.: el Presbítero José Gustavo Acero"></label>
-          <label class="full">Doy fe<select id="doyfe"></select></label>
+          <label class="full" id="doyfeL">Doy fe<select id="doyfe"></select></label>
           <label class="full" id="dfOtroL" hidden>Nombre de quien da fe, como va en el texto<input id="dfOtro" placeholder="Ej.: José Gustavo Acero, Pbro."></label>
         </div>
       </div>
@@ -109,30 +112,21 @@
 
       <div id="tipoCampos" class="form"></div>
 
-      <div class="card">
+      <div class="card" id="notasCard">
         <h2>Notas marginales</h2>
         <label>Una nota por línea<textarea id="notas" placeholder="Vacío = «Sin anotación marginal en la fecha»"></textarea></label>
       </div>
 
       <div class="card">
-        <h2>Solicitante</h2>
-        <div class="grid g2">
-          <label class="full">Nombre de quien solicita<input id="sNombre" autocomplete="off"></label>
-          <label>Documento<input id="sDoc" placeholder="Ej.: C.C. 1090123456" autocomplete="off"></label>
-          <label>Relación con el titular<select id="sRel">
-            <option>Titular de la partida</option>
-            <option>Padre o madre</option>
-            <option>Representante legal</option>
-            <option>Autorizado por escrito del titular</option>
-            <option>Heredero o causahabiente</option>
-            <option>Autoridad competente</option>
-          </select></label>
-          <label>Teléfono<input id="sTel" inputmode="tel" autocomplete="off"></label>
-          <label>Correo<input id="sMail" type="email" autocomplete="off"></label>
+        <h2>Solicitud</h2>
+        <label>Quién solicita este documento<select id="solSel"></select></label>
+        <p class="hint" id="solInfo"></p>
+        <div class="row-btns">
+          <button class="btn" id="btnSolNueva" type="button">Registrar solicitud nueva</button>
+          <button class="btn" id="btnAut" type="button">Imprimir solicitud</button>
         </div>
-        <div class="row-btns"><button class="btn" id="btnAut" type="button">Imprimir autorización</button></div>
-        <label class="chk aut"><input type="checkbox" id="autFirmada">El solicitante firmó la autorización de tratamiento de datos</label>
-        <p class="hint">Se imprime en hoja carta normal, se firma y se archiva. Sin esta casilla no se puede imprimir el acta.</p>
+        <label class="chk aut"><input type="checkbox" id="autFirmada">El solicitante firmó la solicitud y la autorización de datos</label>
+        <p class="hint">Sin la solicitud y esta casilla no se puede imprimir el documento.</p>
       </div>
 
       <div class="card">
@@ -186,13 +180,63 @@
             <p class="ref" id="dRef"></p>
             <p class="name" id="dName"></p>
             <p class="body" id="dBody"></p>
-            <p class="am">ANOTACIÓN MARGINAL</p>
+            <p class="am" id="dAm">ANOTACIÓN MARGINAL</p>
             <p class="notes" id="dNotes"></p>
             <p id="dExp"></p>
             <div class="sig"><b id="dFirma"></b><span id="dCargo"></span></div>
           </div>
         </div>
       </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- SOLICITUDES ---------- -->
+<section class="view" id="v-solicitudes" hidden>
+  <div class="wrap two sol">
+    <div class="card" id="zCard">
+      <h2>Nueva solicitud</h2>
+      <h3 class="sub">Documento que piden</h3>
+      <div class="grid g2">
+        <label class="full">Documento<select id="zTipo"></select></label>
+        <label class="full">¿De quién es la partida?<input id="zTit" autocomplete="off" placeholder="Escriba el nombre para buscarlo en el índice"></label>
+        <div class="full sug" id="zSug" hidden></div>
+      </div>
+      <div class="grid g3" id="zUbic">
+        <label>Libro<input id="zLibro"></label>
+        <label>Folio<input id="zFolio"></label>
+        <label>Número<input id="zNum"></label>
+      </div>
+      <p class="hint" id="zInfo"></p>
+      <h3 class="sub">Quién viene a solicitarla</h3>
+      <div class="grid g2">
+          <label class="full">Nombre de quien solicita<input id="sNombre" autocomplete="off"></label>
+          <label>Documento<input id="sDoc" placeholder="Ej.: C.C. 1090123456" autocomplete="off"></label>
+          <label>Relación con el titular<select id="sRel">
+            <option>Titular de la partida</option>
+            <option>Padre o madre</option>
+            <option>Representante legal</option>
+            <option>Autorizado por escrito del titular</option>
+            <option>Heredero o causahabiente</option>
+            <option>Autoridad competente</option>
+          </select></label>
+          <label>Teléfono<input id="sTel" inputmode="tel" autocomplete="off"></label>
+          <label>Correo<input id="sMail" type="email" autocomplete="off"></label>
+      </div>
+      <div class="actions">
+        <button class="btn" id="zLimpiar" type="button">Limpiar</button>
+        <button class="btn" id="zGuardar" type="button">Guardar</button>
+        <button class="btn pri" id="zImprimir" type="button">Guardar e imprimir</button>
+      </div>
+      <p class="hint">Sale en hoja carta normal, ya llena. A mano solo quedan la firma, la fecha de entrega y el Nº del papel membretado.</p>
+    </div>
+    <div class="card">
+      <h2>Solicitudes recibidas <small id="zCuenta"></small></h2>
+      <div class="grid g2">
+        <label>Buscar<input id="zq" type="search" placeholder="Solicitante o titular"></label>
+        <label>Mostrar<select id="zEstado"><option value="abiertas">Por entregar</option><option value="">Todas</option></select></label>
+      </div>
+      <div class="scroll"><table class="tbl stack" id="tSol"><thead><tr><th>Fecha</th><th>Titular</th><th>Solicita</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 </section>
@@ -223,7 +267,8 @@
         <label class="full">Nombre completo<input id="iNombre"></label>
         <label>Fecha exacta<input id="iFecha" type="date"></label>
         <label>…o fecha aproximada<input id="iAprox" placeholder="Ej.: 1958, marzo de 1958"></label>
-        <label class="full">Padres o cónyuge (para distinguir homónimos)<input id="iRef"></label>
+        <div class="full grid" id="iPadres"></div>
+        <label class="full">Cónyuge u otra referencia (para distinguir homónimos)<input id="iRef"></label>
         <label class="full">Datos ilegibles o por verificar<input id="iDud" placeholder="Ej.: apellido materno ilegible"></label>
       </div>
       <div class="actions">
@@ -335,7 +380,7 @@
         <button class="dl" id="dlPolitica" type="button"><b>Política de tratamiento de datos</b><span>Para publicar en el despacho parroquial.</span></button>
         <button class="dl" id="dlFormato" type="button"><b>Formato de solicitud y autorización</b><span>En blanco, para que el solicitante lo llene a mano y lo firme.</span></button>
       </div>
-      <p class="hint">Para que el formato salga lleno con los datos del solicitante y de la partida, use «Imprimir autorización» en Expedir acta.</p>
+      <p class="hint">Para que el formato salga lleno con los datos del solicitante y de la partida, regístrela en Solicitudes.</p>
       <p class="hint" id="descAviso"></p>
     </div>
   </div>
@@ -382,6 +427,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261222f"></script>
+<script src="app.js?v=20261227a"></script>
 </body>
 </html>

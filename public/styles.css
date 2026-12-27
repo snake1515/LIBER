@@ -87,7 +87,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold2);outline:none;b
   .stack td:empty{display:none}.stack td.act{text-align:start;padding-inline-start:0}.stack td.act::before{display:none}
   .tbl td.act .btn{margin:4px 6px 0 0}
 }
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(160%);opacity:0;background:var(--blue);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #0004;transition:transform .25s;z-index:20;max-width:calc(100% - 32px)}
+#toast{overflow-wrap:anywhere;position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(160%);opacity:0;background:var(--blue);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #0004;transition:transform .25s;z-index:20;max-width:calc(100% - 32px)}
 #toast.show{transform:translateX(-50%) translateY(0);opacity:1}
 #toast.err{background:var(--red)}
 dialog{border:0;border-radius:16px;padding:0;width:min(440px,calc(100% - 32px));box-shadow:0 24px 60px #0005}
@@ -107,6 +107,8 @@ dialog::backdrop{background:#101e3d99}
 .types button{border:1px solid var(--line);background:var(--field);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-size:14px}
 .types button[aria-pressed=true]{background:var(--gold2);border-color:var(--gold2);color:#1b2440;font-weight:600}
 .types button:disabled{opacity:.5;cursor:not-allowed}
+.types .tg{flex:1 0 100%;font-size:13px;font-weight:600;color:var(--soft)}
+.types .tg:not(:first-child){margin-top:6px}
 .estado{margin-top:12px;font-size:14px;color:var(--soft)}
 .banner{display:none;margin-top:10px;background:var(--goldbg);border:1px solid #c9a24d66;border-radius:10px;padding:10px 12px;font-size:14px}
 .form .actions{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 8px;margin:0}
@@ -145,6 +147,18 @@ dialog::backdrop{background:#101e3d99}
 #doc .mt td:first-child{width:46%;padding-right:.4cm}
 #doc .mt .mn{padding-top:.3cm}
 
+/* ----- solicitudes ----- */
+.wrap.sol{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+@media(max-width:980px){.wrap.sol{grid-template-columns:minmax(0,1fr)}}
+.card h3.sub{font-size:19px;color:var(--gold);margin:18px 0 8px}
+.card h2+h3.sub{margin-top:0}
+#zUbic,#tSol{margin-top:12px}
+#tSol td.act{white-space:normal}#tSol td.act .btn{margin:2px 0 2px 4px}
+.sug{display:grid;gap:4px;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--field)}
+.sug button{display:grid;text-align:left;border:0;background:none;border-radius:8px;padding:8px 10px;cursor:pointer;min-height:44px}
+.sug button:hover,.sug button:focus-visible{background:var(--goldbg)}
+.sug span{font-size:13px;color:var(--soft)}
+
 /* ----- autorización y descargas ----- */
 .chk.aut{margin-top:10px;background:var(--goldbg);border:1px solid #c9a24d66;border-radius:10px;padding:8px 12px;font-weight:600}
 .dl-list{display:grid;gap:10px;margin-top:12px}
@@ -165,14 +179,15 @@ dialog::backdrop{background:#101e3d99}
 .impdoc h1{font-family:inherit;font-size:13pt;text-align:center;margin:0 0 10pt;text-transform:uppercase}
 .impdoc h3{font-family:inherit;font-size:11pt;color:#111;margin:8pt 0 4pt}
 .impdoc ul{margin:0 0 6pt;padding-left:16pt}
-.impdoc table{width:100%;border-collapse:collapse;margin:0 0 8pt}
-.impdoc td{border:1px solid #777;padding:4pt 6pt;vertical-align:top;height:20pt}
+.impdoc table{width:100%;border-collapse:collapse;margin:0 0 6pt}
+.impdoc td{border:1px solid #777;padding:2.5pt 6pt;vertical-align:top;height:17pt}
 .impdoc td:first-child{width:42%;font-size:10pt;background:#f3f3f3}
-.impdoc .txt{text-align:justify;font-size:10.5pt}
-.impdoc .firmas{display:grid;grid-template-columns:1fr 2.3cm;gap:12pt;margin-top:24pt;align-items:end}
+.impdoc .txt{text-align:justify;font-size:10.5pt;line-height:1.3;margin-bottom:5pt}
+.impdoc .firmas{display:grid;grid-template-columns:1fr 2.3cm;gap:12pt;margin-top:14pt;align-items:end}
 .impdoc .linea{border-top:1px solid #111;padding-top:3pt;font-size:10pt}
-.impdoc .huella{border:1px solid #777;height:2.8cm;display:grid;place-items:end center;font-size:8pt;padding-bottom:3pt}
-.impdoc .ofi{margin-top:16pt;border-top:1px dashed #777;padding-top:6pt;font-size:9.5pt;color:#333}
+.impdoc .huella{border:1px solid #777;height:2.4cm;display:grid;place-items:end center;font-size:8pt;padding-bottom:3pt}
+.impdoc .ofi{margin-top:12pt;border-top:1px dashed #777;padding-top:6pt;font-size:10pt}
+.impdoc .ofi table{margin:4pt 0 0}
 
 /* ----- impresión: solo la hoja, a tamaño real ----- */
 @media print{
