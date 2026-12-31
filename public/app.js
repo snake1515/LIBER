@@ -132,10 +132,15 @@ function pintarParroquia() {
   $('hdrParroquia').textContent = p.nombre;
   $('dDio').textContent = (p.diocesis || '').toUpperCase();
   $('dPar').textContent = (p.nombre || '').toUpperCase();
-  $('dNit').textContent = [p.nit && 'NIT. ' + p.nit, p.telefono && 'Tel. ' + p.telefono].filter(Boolean).join(' · ');
-  $('dDir').textContent = p.direccion || '';
-  $('dMail').textContent = p.correo || '';
+  pintarEncabezado(ACTAS[S.tipo].modelo);
   $('preDio').textContent = (p.diocesis || '').toUpperCase();
+}
+// modelo = encabezado del modelo de la diócesis: NIT, dirección y teléfono, uno por línea
+function pintarEncabezado(modelo) {
+  const p = S.parroquia || {}, tel = p.telefono;
+  $('dNit').textContent = modelo ? (p.nit ? 'NIT ' + p.nit : '') : [p.nit && 'NIT. ' + p.nit, tel && 'Tel. ' + tel].filter(Boolean).join(' · ');
+  $('dDir').textContent = modelo ? (p.direccion || '').toUpperCase() : p.direccion || '';
+  $('dMail').textContent = modelo ? (tel ? 'TELÉFONO ' + tel : '') : p.correo || '';
 }
 function aplicarImpresion(i) {
   $('size').value = i.alto || '33';
@@ -209,22 +214,19 @@ const ACTAS = {
     texto: (d, k) => `En la ${k.PAR}, a ${k.F}, ${k.MIN} administró por primera vez el Sacramento de la Eucaristía a: <b>${k.NOM}</b>, ${k.hijo.toLowerCase()} de ${k.v('padre')} y de ${k.v('madre')}, ${d.sexo === 'f' ? 'bautizada' : 'bautizado'} en la Parroquia ${k.v('bauParroquia')}.${d.padrinos ? ` Padrino (Madrina): ${k.v('padrinos')}.` : ''} Doy fe: ${k.FE}`
   },
   matrimonio: {
-    titulo: 'ACTA DE MATRIMONIO', fecha: 'Fecha del matrimonio', ministro: 'Presbítero que presenció', persona: null, enLinea: true,
+    titulo: 'ACTA DE MATRIMONIO', fecha: 'Fecha del matrimonio', ministro: 'Presbítero que presenció', persona: null, modelo: true,
     grupos: [
       ['Esposo', [['novio', 'Nombre completo del esposo', 0, 1], ['novioPadre', 'Padre'], ['novioMadre', 'Madre'], ['novioBau', 'Bautizado en la parroquia', 0, 1], ['novioBauF', 'Fecha de bautismo', 'date']]],
       ['Esposa', [['novia', 'Nombre completo de la esposa', 0, 1], ['noviaPadre', 'Padre'], ['noviaMadre', 'Madre'], ['noviaBau', 'Bautizada en la parroquia', 0, 1], ['noviaBauF', 'Fecha de bautismo', 'date']]],
       ['Testigos y expediente', [['testigos', 'Testigos', 0, 1], ['expediente', 'Expediente Nº (no se imprime)'], ['dispensa', 'Dispensa de proclamas o impedimentos (no se imprime)', 0, 1]]]
     ],
     nombre: d => [d.novio, d.novia].filter(Boolean).join(' y '),
-    cabecera: d => [d.novio, d.novia].map(x => (x || '').toUpperCase()),
+    cabecera: d => [(d.novio || '').toUpperCase(), 'Y', (d.novia || '').toUpperCase()],
+    // Redacción del modelo de la diócesis: un solo párrafo corrido
     texto: (d, k) => {
-      const fila = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
-      const persona = (n, hija) => `<tr><td colspan="2" class="mn"><b>${k.esc((d[n] || '______').toUpperCase())}</b></td></tr>` +
-        fila(hija ? 'Hija de:' : 'Hijo de:', `${k.v(n + 'Padre')}<br>${k.v(n + 'Madre')}`) +
-        fila(hija ? 'Bautizada en la Parroquia:' : 'Bautizado en la Parroquia:', k.v(n + 'Bau')) +
-        fila('Fecha:', k.f(d[n + 'BauF'], 'n'));
-      return `En la ${k.PARt}, a ${k.F}, cumplidas las prescripciones canónicas, ${k.MIN}, presenció el matrimonio que contrajo:` +
-        `<table class="mt">${persona('novio')}${persona('novia', 1)}${fila('<b>TESTIGOS:</b>', k.v('testigos'))}</table>Doy fe: ${k.FE}`;
+      const persona = (n, hija) => `${k.esc((d[n] || '__________').toUpperCase())}. ${hija ? 'Hija' : 'Hijo'} de ${k.v(n + 'Padre')} y ${k.v(n + 'Madre')}. ` +
+        `${hija ? 'Bautizada' : 'Bautizado'} en ${k.v(n + 'Bau')}${d[n + 'BauF'] ? `, el ${k.f(d[n + 'BauF'])}` : ''}`;
+      return `En la ${k.PAR}, a ${k.F}, cumplidas las prescripciones canónicas, ${k.MINa}, presenció el matrimonio que contrajo ${persona('novio')}, con ${persona('novia', 1)}. Testigos: ${k.v('testigos')}. Doy fe, ${k.FEa}`;
     }
   },
   catequesis: {
@@ -354,21 +356,23 @@ function render() {
     esc, PAR: esc(nomPar.toUpperCase()), PARt: esc(nomPar),
     F: fecha($('fBau').value, modo), f: (s, m) => fecha(s, m || modo),
     MIN: esc(mc ? `${mc.tratamiento} ${mc.nombre}` : (val('minOtro') || '__________')),
+    MINa: esc(mc ? `${/^el /.test(mc.tratamiento) ? 'el ' + mc.abreviatura : mc.tratamiento} ${mc.nombre}` : (val('minOtro') || '__________')),
+    FEa: esc(dc ? `${dc.nombre}. ${dc.abreviatura}` : (val('dfOtro') || '__________')),
     minDado: !!(mc || val('minOtro')),
     FE: esc(dc ? `${dc.nombre}, ${dc.abreviatura}` : (val('dfOtro') || '__________')),
     NOM: esc(val('nombre').toUpperCase()),
     hijo: d.sexo === 'f' ? 'Hija' : 'Hijo',
     v: (id, vacio) => esc(d[id] || (vacio ?? 'No registra'))
   };
-  $('dRef').innerHTML = a.enLinea
-    ? `LIBRO ${esc(val('libro'))} &nbsp;&nbsp; FOLIO ${esc(val('folio'))} &nbsp;&nbsp; NUMERAL ${esc(val('numero'))}`
-    : `LIBRO ${esc(val('libro'))}<br>FOLIO ${esc(val('folio'))}<br>NÚMERO ${esc(val('numero'))}`;
+  $('doc').classList.toggle('modelo', !!a.modelo); pintarEncabezado(a.modelo);
+  $('dRef').innerHTML = `LIBRO ${esc(val('libro'))}<br>FOLIO ${esc(val('folio'))}<br>NÚMERO ${esc(val('numero'))}`;
   $('dName').innerHTML = a.cabecera ? a.cabecera(d).map(esc).join('<br>') : k.NOM;
   if (!S.manual) $('dBody').innerHTML = a.texto(d, k);
   const notas = $('notas').value.split('\n').map(s => s.trim()).filter(Boolean);
-  $('dNotes').innerHTML = notas.length ? notas.map(esc).join('<br>') : 'SIN ANOTACIÓN MARGINAL EN LA FECHA';
-  $('dExp').textContent = `${a.certificado ? 'Se expide en' : 'Es fiel copia del original expedida en'} ${S.parroquia?.ciudad_expedicion || ''}, el ${fecha($('fExp').value, 'n')}.`;
-  $('dFirma').textContent = fc ? `${fc.abreviatura} ${fc.nombre}` : '';
+  $('dNotes').innerHTML = notas.length ? notas.map(esc).join('<br>') : a.modelo ? 'SIN ANOTACIÓN MARGINAL.' : 'SIN ANOTACIÓN MARGINAL EN LA FECHA';
+  $('dAm').hidden = !!a.sinLibro || (a.modelo && !notas.length);
+  $('dExp').textContent = `${a.certificado ? 'Se expide en' : 'Es fiel copia del original expedida en'} ${S.parroquia?.ciudad_expedicion || ''}${a.modelo ? ' a' : ', el'} ${fecha($('fExp').value, 'n')}.`;
+  $('dFirma').textContent = fc ? `${fc.abreviatura} ${a.modelo ? fc.nombre.toUpperCase() : fc.nombre}` : '';
   $('dCargo').textContent = fc ? fc.cargo : '';
   layout();
 }

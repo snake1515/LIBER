@@ -142,10 +142,13 @@ dialog::backdrop{background:#101e3d99}
 #doc .sig{margin-top:2.4cm}
 #doc .sig b{display:block;text-transform:uppercase}
 
-#doc .mt{width:100%;border-collapse:collapse;margin:.35cm 0 .35cm}
-#doc .mt td{vertical-align:top;padding:.04cm 0}
-#doc .mt td:first-child{width:46%;padding-right:.4cm}
-#doc .mt .mn{padding-top:.3cm}
+/* modelo de la diócesis (matrimonio) */
+#doc.modelo .t{font-weight:400;margin:1.2cm 0 .5cm}
+#doc.modelo .ref{margin-bottom:1cm}
+#doc.modelo .body,#doc.modelo .notes{margin-bottom:.55cm}
+#doc.modelo .sig{margin-top:1.9cm;width:fit-content;min-width:8.5cm}
+#doc.modelo .sig b{border-top:1px solid #111;padding-top:.1cm;text-transform:none}
+#doc.modelo .sig span{padding-left:1.1cm}
 
 /* ----- solicitudes ----- */
 .wrap.sol{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
